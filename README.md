@@ -3,32 +3,32 @@
 SautiNexa will listen to a live sermon, find the Bible references, and let an operator approve
 each verse before it is projected.
 
-This is version 0.3.0. You can set up churches and services, listen to a microphone or mixer, and
-read and save a live transcript. It tells English and Kiswahili apart by itself. It does not detect
-scripture or project yet.
+This is version 0.4.0. You can set up churches and services, listen to a microphone or mixer, and
+read and save a live transcript in English and Kiswahili. It finds the Bible passages that the
+speaker names or quotes, and shows their exact text for you to approve. It does not project yet.
 
 ## Update from an earlier version
 
 This keeps your churches and services. Do the steps in order, and stop if you see red text.
 
-**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.3.0.zip` to your
+**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.4.0.zip` to your
 Downloads folder, and do not open or extract it.
 
 **2. Copy your data somewhere safe.** In the VS Code terminal:
 
 ```powershell
-Copy-Item C:\Projects\sautinexa\backend\data C:\Projects\sautinexa-data-backup-0.3.0 -Recurse
+Copy-Item C:\Projects\sautinexa\backend\data C:\Projects\sautinexa-data-backup-0.4.0 -Recurse
 ```
 
 **3. Put the new files over the old ones.** The zip contains no database, so your data stays.
 
 ```powershell
-Expand-Archive "$HOME\Downloads\sautinexa-0.3.0.zip" C:\Projects -Force
+Expand-Archive "$HOME\Downloads\sautinexa-0.4.0.zip" C:\Projects -Force
 ```
 
 Both commands show no message when they work.
 
-**4. Install the new parts.** Skip this step if you already have version 0.2.0 or 0.2.1. It downloads
+**4. Install the new parts.** Skip this step if you already have version 0.2.0 or newer. It downloads
 about 500 MB once. If the internet drops, run it again and it continues.
 
 ```powershell
@@ -40,7 +40,8 @@ Set-ExecutionPolicy -Scope Process Bypass
 The last line should be `Setup finished.` Just above it, two speech models each transcribe a test
 recording and show how fast your computer is.
 
-**5. Start it.** This also updates the database.
+**5. Start it.** This also updates the database. The first start copies the Bibles into it, which
+can take half a minute.
 
 ```powershell
 cd C:\Projects\sautinexa
@@ -48,7 +49,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\start.ps1
 ```
 
-The bottom right corner of the dashboard should say Version 0.3.0.
+The bottom right corner of the dashboard should say Version 0.4.0.
 
 ## Listen to a service
 
@@ -69,6 +70,23 @@ With "English only", speech that does not sound like English is left out, and th
 
 Use Chrome or Edge. Only the words are saved, never the sound. Tell people when a service is being
 transcribed, and get the speaker's agreement.
+
+## Approve scripture
+
+Passages appear under **Detected scripture** while you listen, with the newest at the top.
+
+- **Approve** keeps the passage for the projector, which arrives in Phase 5. **Reject** puts it away.
+  Both can be undone.
+- **Check this one**, with a gold border, means that SautiNexa had to guess. Compare it with what
+  was said. If it offers other passages after "Or was it", you can press the right one.
+- **Edit** lets you type the right passage.
+- To add a passage yourself, type it in the box at the top, such as `Yohana 3:16` or
+  `Romans 8:28-30`. You can try this without a microphone.
+- **English Bible** and **Kiswahili Bible** choose the version. Changing one also changes the
+  passages that are still waiting.
+
+The verses always come from the Bibles in SautiNexa. They are never written by AI. To use a version
+that is not in the list, see `docs/bible-versions.md`.
 
 ## Set up on Windows 11
 
@@ -134,15 +152,18 @@ The last line should be `All checks passed.` Tests use a temporary database, not
 | --- | --- |
 | `backend/app/` | The Python backend: settings, database tables, and the API |
 | `backend/app/speech/` | Finds speech in the audio and turns it into text |
+| `backend/app/scripture/` | Finds references and quotations, and checks that they exist |
+| `backend/app/scripture/bibles/` | The Bible texts, and `bibles.json` with their licences |
 | `backend/models/` | The speech models. Downloaded by setup, and never sent to Git |
-| `backend/tools/` | Rebuilds the table that tells the languages apart. You do not need it |
+| `backend/tools/` | Rebuilds the language table and the Bible files. You do not need it |
 | `backend/migrations/` | The history of changes to the database tables |
 | `backend/tests/` | Backend tests |
 | `backend/data/sautinexa.db` | Your data. Created by setup, and never sent to Git |
 | `frontend/src/` | The React dashboard and its tests |
 | `scripts/` | The PowerShell commands above |
 | `docs/architecture.md` | How the parts fit together, and why |
-| `docs/phase-1-report.md` to `docs/phase-3-report.md` | What was built and tested in each phase |
+| `docs/bible-versions.md` | Which Bibles are included, and how to get permission for others |
+| `docs/phase-1-report.md` to `docs/phase-4-report.md` | What was built and tested in each phase |
 
 With SautiNexa running, http://127.0.0.1:8000/docs lists every backend address and lets you try it.
 That page needs internet, because it loads its design from another website.

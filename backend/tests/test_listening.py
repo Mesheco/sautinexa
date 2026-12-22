@@ -2,113 +2,18 @@ import time
 
 import numpy as np
 import pytest
-from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from app.config import Settings
-from app.main import create_app
 from app.speech.engine import (
     Heard,
     Line,
-    SpeechError,
-    Utterance,
     believable,
     clean,
     looks_kiswahili,
-    one_line,
     read_pcm,
     to_words,
 )
-
-DASHBOARD = {"origin": "http://127.0.0.1:5173"}
-SPEECH = np.full(16_000, 8_000, dtype="<i2").tobytes()  # one second
-SILENCE = bytes(32_000)
-
-
-class FakeSplitter:
-    """Treats each second of sound as one utterance, and holds the last one until finish()."""
-
-    speaking = False
-
-    def __init__(self):
-        self.position = 0
-        self.held = []
-
-    def feed(self, samples):
-        ready, self.held = self.held, []
-        if samples.any():
-            self.held = [Utterance(self.position, samples)]
-        self.position += len(samples)
-        return ready
-
-    def finish(self):
-        return self.held
-
-
-class FakeSpeech:
-    """Stands in for the real models, which are too large for a quick test."""
-
-    def __init__(self):
-        self.texts = iter(f"line {n}" for n in range(1, 100))
-        self.missing = False
-        self.delay = 0
-        self.previous = []
-
-    def installed(self, language):
-        return not self.missing
-
-    def model_name(self, language):
-        return f"fake-{language}"
-
-    def load(self, language):
-        if self.missing:
-            raise SpeechError("The speech models are not installed yet.")
-
-    def splitter(self):
-        return FakeSplitter()
-
-    def transcribe(self, samples, listen, previous=None):
-        self.previous.append(previous)
-        time.sleep(self.delay)
-        text = next(self.texts)
-        if isinstance(text, Exception):
-            raise text
-        return text if isinstance(text, Heard) else one_line(text, "sw" if listen == "sw" else "en")
-
-
-@pytest.fixture
-def speech():
-    return FakeSpeech()
-
-
-@pytest.fixture
-def client(migrated_url, speech):
-    app = create_app(Settings(database_url=migrated_url), speech)
-    with TestClient(app, base_url="http://localhost") as test_client:
-        yield test_client
-
-
-@pytest.fixture
-def service(client):
-    church = client.post("/api/churches", json={"name": "Neema Chapel"}).json()
-    created = client.post(
-        f"/api/churches/{church['id']}/services",
-        json={"name": "Ibada", "starts_at": "2026-12-27T09:00:00+03:00"},
-    ).json()
-    return f"/api/churches/{church['id']}/services/{created['id']}"
-
-
-def listen(client, service, language="en", headers=DASHBOARD):
-    return client.websocket_connect(
-        f"ws://localhost{service}/listen?language={language}", headers=headers
-    )
-
-
-def read_until_closed(socket):
-    messages = []
-    while not messages or messages[-1]["type"] not in ("done", "error"):
-        messages.append(socket.receive_json())
-    return messages
+from tests.fakes import SILENCE, SPEECH, listen, read_until_closed
 
 
 def lines(client, service):

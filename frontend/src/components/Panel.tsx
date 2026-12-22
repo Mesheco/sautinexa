@@ -1,11 +1,18 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-export function Panel({ title, children }: { title: string; children: ReactNode }) {
+interface Props {
+  title: string;
+  /** As tall as its contents, instead of filling the space. */
+  small?: boolean;
+  children: ReactNode;
+}
+
+export function Panel({ title, small, children }: Props) {
   return (
     <section
       aria-label={title}
-      className="flex min-h-56 flex-col rounded-lg border border-line bg-panel"
+      className={`flex flex-col rounded-lg border border-line bg-panel ${small ? "shrink-0" : "min-h-56 flex-1"}`}
     >
       <h2 className="border-b border-line px-4 py-3 font-semibold">{title}</h2>
       {children}

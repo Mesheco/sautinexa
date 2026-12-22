@@ -1,26 +1,43 @@
-import { BookOpen } from "lucide-react";
-import type { Service } from "../api";
+import { useState } from "react";
+import type { Church, Service } from "../api";
 import type { Listening } from "../useListening";
-import { NotYet, Panel } from "./Panel";
+import { Panel } from "./Panel";
+import { ScripturePanel } from "./ScripturePanel";
 import { TranscriptPanel } from "./TranscriptPanel";
 
-/** Where the operator works during a service. Later phases fill the other panels. */
-export function Workspace({ service, listening }: { service: Service; listening: Listening }) {
+interface Props {
+  church: Church;
+  service: Service;
+  listening: Listening;
+  onChurchChange: (church: Church) => void;
+}
+
+/** Where the operator works during a service. */
+export function Workspace({ church, service, listening, onChurchChange }: Props) {
+  const [deletions, setDeletions] = useState(0);
   return (
     <div className="flex min-h-0 flex-col p-4 lg:h-full">
       <h1 className="mb-4 text-xl font-semibold wrap-anywhere">{service.name}</h1>
-      <div className="grid min-h-0 flex-1 gap-4 lg:max-xl:grid-rows-[24rem_auto] lg:max-xl:overflow-y-auto xl:grid-cols-[1fr_minmax(20rem,26rem)] xl:grid-rows-[minmax(0,1fr)]">
-        <TranscriptPanel key={service.id} service={service} listening={listening} />
-        <div className="flex flex-col gap-4 *:shrink-0 *:last:grow xl:min-h-0 xl:overflow-y-auto">
-          <Panel title="Projector preview">
-            <div className="m-4 grid aspect-video place-items-center rounded bg-black text-muted">
-              Nothing on screen
-            </div>
-          </Panel>
-          <Panel title="Detected scripture">
-            <NotYet icon={BookOpen}>
-              Bible references will wait here for your approval. This arrives in Phase 4.
-            </NotYet>
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-4 lg:max-xl:grid-rows-[24rem_auto] lg:max-xl:overflow-y-auto xl:grid-cols-[minmax(0,1fr)_minmax(24rem,32rem)] xl:grid-rows-[minmax(0,1fr)]">
+        <TranscriptPanel
+          key={service.id}
+          service={service}
+          listening={listening}
+          onDeleted={() => setDeletions((count) => count + 1)}
+        />
+        <div className="flex min-h-0 flex-col gap-4">
+          <ScripturePanel
+            key={service.id}
+            church={church}
+            service={service}
+            listening={listening}
+            reload={deletions}
+            onChurchChange={onChurchChange}
+          />
+          <Panel title="Projector preview" small>
+            <p className="px-4 py-3 text-muted">
+              Nothing on screen. Projecting approved passages arrives in Phase 5.
+            </p>
           </Panel>
         </div>
       </div>

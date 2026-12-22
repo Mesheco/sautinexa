@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App from "./App";
-import type { Church, Service, TranscriptLine } from "./api";
+import type { Bible, Church, Detection, Service, TranscriptLine } from "./api";
 import { openMicrophone } from "./microphone";
 
 vi.mock("./microphone", async (original) => ({
@@ -17,6 +17,8 @@ let databaseReady: boolean;
 let churches: Church[];
 let services: Service[];
 let savedLines: TranscriptLine[];
+let bibles: Bible[];
+let detections: Detection[];
 let modelsInstalled: boolean;
 let deleteWorks: boolean;
 
@@ -30,13 +32,20 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
     return reply(
       {
         status: databaseReady ? "ok" : "error",
-        version: "0.3.0",
+        version: "0.4.0",
         database: { connected: true, up_to_date: databaseReady, revision: null },
       },
       databaseReady ? 200 : 503,
     );
 
   if (url === "/api/speech") return reply({ auto: modelsInstalled, en: modelsInstalled, sw: modelsInstalled });
+  if (url === "/api/bibles") return reply(bibles);
+  if (url.endsWith("/bibles")) {
+    churches = churches.map((c) => ({ ...c, ...data }));
+    detections = detections.map((d) => ({ ...d, translation: data.english_bible }));
+    return reply(churches[0]);
+  }
+  if (url.includes("/scripture")) return scripture(url, options?.method, data);
   if (options?.method === "DELETE") {
     if (!deleteWorks) return reply({ detail: "This line was already deleted" }, 404);
     savedLines = savedLines.filter((l) => !url.endsWith(`/transcript/${l.id}`));
@@ -59,6 +68,48 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
   services = [service, ...services];
   return reply(service, 201);
 }
+
+function scripture(url: string, method = "GET", data: Record<string, string>) {
+  if (method === "GET") return reply(detections);
+  if (method === "POST") {
+    if (!data.passage.includes(":")) return reply({ detail: "That passage was not found." }, 422);
+    detections = [...detections, { ...romans, id: "typed", found_by: "operator", label: data.passage }];
+    return reply(detections.at(-1), 201);
+  }
+  const old = detections.find((d) => url.endsWith(d.id))!;
+  if (data.status === "approved" && data.seen !== `${old.label} ${old.translation}`)
+    return reply({ detail: "This passage has just changed." }, 409);
+  const changed = {
+    ...old,
+    ...(data.passage && { label: data.passage, certain: true, note: "", alternatives: [] }),
+    ...(data.status && { status: data.status as Detection["status"] }),
+  };
+  detections = detections.map((d) => (d.id === old.id ? changed : d));
+  return reply(changed);
+}
+
+const romans: Detection = {
+  id: "d1",
+  spoken_at: "2026-12-27T06:01:00Z",
+  found_by: "reference",
+  heard: "Romans 828",
+  language: "en",
+  label: "Romans 8:28",
+  certain: false,
+  note: "",
+  alternatives: [],
+  translation: "KJV",
+  verses: [{ number: 28, text: "And we know that all things work together for good" }],
+  status: "pending",
+};
+
+const bible = (code: string, name: string): Bible => ({
+  code,
+  name,
+  language: "en",
+  licence: "Public domain.",
+  source: "eBible.org",
+});
 
 /** Stands in for the live connection. Tests decide what the backend says. */
 class FakeSocket {
@@ -96,6 +147,8 @@ let microphone: Parameters<typeof openMicrophone>[1];
 
 beforeEach(() => {
   savedLines = [];
+  bibles = [bible("KJV", "King James Version"), bible("WEB", "World English Bible")];
+  detections = [];
   modelsInstalled = true;
   deleteWorks = true;
   closeMicrophone.mockClear();
@@ -118,6 +171,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const noChoice = { english_bible: null, kiswahili_bible: null };
+
 const sunday = (id: string, churchId: string, name: string): Service => ({
   id,
   church_id: churchId,
@@ -135,13 +190,13 @@ test("a new user can set up a church and a service", async () => {
   await user.click(screen.getByRole("button", { name: "Save service" }));
 
   expect(await screen.findByRole("heading", { name: "Ibada ya kwanza" })).toBeTruthy();
-  expect(screen.getByText("Nothing on screen")).toBeTruthy();
+  expect(screen.getByText(/Nothing on screen/)).toBeTruthy();
   expect(churches[0].location).toBeNull();
 });
 
 test("a refused church name shows the reason and allows another try", async () => {
   const user = userEvent.setup();
-  churches = [{ id: "c1", name: "Neema Chapel", location: null }];
+  churches = [{ id: "c1", name: "Neema Chapel", location: null, ...noChoice }];
   services = [sunday("s1", "c1", "Ibada")];
   render(<App />);
 
@@ -158,8 +213,8 @@ test("a refused church name shows the reason and allows another try", async () =
 test("switching church shows only that church's services", async () => {
   const user = userEvent.setup();
   churches = [
-    { id: "c1", name: "First", location: null },
-    { id: "c2", name: "Second", location: null },
+    { id: "c1", name: "First", location: null, ...noChoice },
+    { id: "c2", name: "Second", location: null, ...noChoice },
   ];
   services = [sunday("s1", "c1", "Morning"), sunday("s2", "c2", "Evening")];
   render(<App />);
@@ -194,7 +249,7 @@ test("a database problem is explained", async () => {
 
 async function openService() {
   const user = userEvent.setup();
-  churches = [{ id: "c1", name: "Neema Chapel", location: null }];
+  churches = [{ id: "c1", name: "Neema Chapel", location: null, ...noChoice }];
   services = [sunday("s1", "c1", "Morning"), sunday("s2", "c1", "Evening")];
   render(<App />);
   await screen.findByRole("heading", { name: "Morning" });
@@ -366,4 +421,100 @@ test("a line that could not be deleted stays, with the reason", async () => {
 
   expect(await screen.findByText("This line was already deleted")).toBeTruthy();
   expect(shownLines()).toEqual(["Welcome."]);
+});
+
+const waiting = () =>
+  within(screen.getByRole("list", { name: "Waiting for approval" }))
+    .queryAllByRole("heading")
+    .map((heading) => heading.textContent);
+
+test("detected scripture arrives live, and is approved only by a click", async () => {
+  const user = await openService();
+  await startListening(user);
+  FakeSocket.latest.says({ type: "ready" });
+  detections = [romans];
+  FakeSocket.latest.says({ type: "scripture", detection: romans });
+
+  const card = await screen.findByRole("listitem", { name: "Romans 8:28" });
+  expect(card.textContent).toContain("Check this one");
+  expect(card.textContent).toContain("Romans 828");
+  expect(card.textContent).toContain("all things work together for good");
+  expect(screen.queryByRole("list", { name: "Approved" })).toBeNull();
+
+  await user.click(button("Approve"));
+  const approved = await screen.findByRole("list", { name: "Approved" });
+  expect(approved.textContent).toContain("Romans 8:28");
+  expect(waiting()).toEqual([]);
+
+  await user.click(button("Undo Romans 8:28"));
+  await vi.waitFor(() => expect(waiting()).toEqual(["Romans 8:28"]));
+});
+
+test("a passage that changed after it was read is shown again instead of approved", async () => {
+  detections = [romans];
+  const user = await openService();
+  await screen.findByRole("heading", { name: "Romans 8:28" });
+  detections = [{ ...romans, label: "Romans 8:28-29" }];
+  await user.click(button("Approve"));
+
+  expect(await screen.findByText("This passage has just changed.")).toBeTruthy();
+  expect(waiting()).toEqual(["Romans 8:28-29"]);
+});
+
+test("another possibility or a typed correction replaces the passage", async () => {
+  detections = [{ ...romans, label: "Genesis 1:12", alternatives: ["Genesis 11:2"] }];
+  const user = await openService();
+  await user.click(await screen.findByRole("button", { name: "Genesis 11:2" }));
+  await vi.waitFor(() => expect(waiting()).toEqual(["Genesis 11:2"]));
+
+  await user.click(button("Edit"));
+  await user.clear(screen.getByLabelText("Correct passage"));
+  await user.type(screen.getByLabelText("Correct passage"), "Genesis 1:1");
+  await user.click(button("Change"));
+  await vi.waitFor(() => expect(waiting()).toEqual(["Genesis 1:1"]));
+});
+
+test("a rejected passage is put away, but can be seen again", async () => {
+  detections = [romans];
+  const user = await openService();
+  await user.click(await screen.findByRole("button", { name: "Reject" }));
+  await user.click(await screen.findByRole("button", { name: "Show rejected (1)" }));
+  expect(screen.getByRole("list", { name: "Rejected" }).textContent).toContain("Romans 8:28");
+});
+
+test("a passage can be typed, and a wrong one is explained", async () => {
+  const user = await openService();
+  const box = screen.getByLabelText("Add a passage");
+  await user.type(box, "Hello");
+  await user.click(button("Add"));
+  expect(await screen.findByText("That passage was not found.")).toBeTruthy();
+
+  await user.clear(box);
+  await user.type(box, "John 3:16");
+  await user.click(button("Add"));
+  await vi.waitFor(() => expect(waiting()).toEqual(["John 3:16"]));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("choosing another Bible changes the waiting passages", async () => {
+  detections = [romans];
+  const user = await openService();
+  await user.selectOptions(await screen.findByLabelText("English Bible"), "WEB");
+  await vi.waitFor(() =>
+    expect(screen.getByRole("listitem", { name: "Romans 8:28" }).textContent).toContain("WEB"),
+  );
+  expect(churches[0].english_bible).toBe("WEB");
+});
+
+test("a verse that the Bible does not have cannot be approved", async () => {
+  detections = [{ ...romans, verses: [] }];
+  await openService();
+  expect(await screen.findByText(/does not have that verse/)).toBeTruthy();
+  expect(button("Approve").disabled).toBe(true);
+});
+
+test("a missing Bible is explained", async () => {
+  bibles = [];
+  await openService();
+  expect((await screen.findByRole("alert")).textContent).toContain("No Bible is installed");
 });

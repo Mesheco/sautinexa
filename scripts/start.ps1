@@ -33,12 +33,12 @@ $server = Start-Process -FilePath $python -WorkingDirectory $Backend -NoNewWindo
 
 try {
     $ready = $false
-    for ($try = 0; $try -lt 60 -and -not $ready; $try++) {
+    for ($try = 0; $try -lt 240 -and -not $ready; $try++) {
         if ($server.HasExited) { throw "The backend stopped. The reason is in the messages above." }
         Start-Sleep -Milliseconds 500
         $ready = Test-PortInUse 8000
     }
-    if (-not $ready) { throw "The backend did not start within 30 seconds." }
+    if (-not $ready) { throw "The backend did not start within 2 minutes." }
 
     Write-Host ""
     Write-Host "SautiNexa is running at http://127.0.0.1:5173 (press Ctrl+C to stop)" -ForegroundColor Green

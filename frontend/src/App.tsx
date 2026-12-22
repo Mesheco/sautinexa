@@ -149,7 +149,7 @@ export default function App() {
       );
 
     return (
-      <div className="grid w-full lg:grid-cols-[17rem_1fr]">
+      <div className="grid w-full grid-cols-[minmax(0,1fr)] lg:grid-cols-[17rem_minmax(0,1fr)]">
         <ServiceList
           services={services}
           selectedId={service.id}
@@ -157,7 +157,14 @@ export default function App() {
           onSelect={setServiceId}
           onAdd={() => setAdding("service")}
         />
-        <Workspace service={service} listening={listening} />
+        <Workspace
+          church={church}
+          service={service}
+          listening={listening}
+          onChurchChange={(changed) =>
+            setChurches(churches.map((c) => (c.id === changed.id ? changed : c)))
+          }
+        />
       </div>
     );
   }

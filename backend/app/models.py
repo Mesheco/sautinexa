@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import (
+    JSON,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -53,6 +54,42 @@ class Base(DeclarativeBase):
     )
 
 
+class BibleTranslation(Base):
+    """A Bible that may legally be shown. Its text is loaded from app/scripture/bibles."""
+
+    __tablename__ = "bible_translations"
+    __table_args__ = (
+        CheckConstraint("language IN ('en', 'sw')", name="language_known"),
+        CheckConstraint("length(trim(licence)) > 0", name="licence_not_blank"),
+    )
+
+    code: Mapped[str] = mapped_column(String(16), primary_key=True)  # such as "KJV"
+    name: Mapped[str] = mapped_column(String(120))
+    language: Mapped[str] = mapped_column(String(8))
+    licence: Mapped[str] = mapped_column(Text)  # shown to the operator
+    source: Mapped[str] = mapped_column(Text)
+    # Identifies the exact text, so that a corrected edition replaces the old one.
+    version: Mapped[str] = mapped_column(String(64))
+    sort_order: Mapped[int]
+
+
+class BibleVerse(Base):
+    __tablename__ = "bible_verses"
+    __table_args__ = (
+        CheckConstraint("book BETWEEN 1 AND 66", name="book_known"),
+        CheckConstraint("chapter > 0 AND verse > 0", name="numbers_above_zero"),
+        CheckConstraint("length(trim(text)) > 0", name="text_not_blank"),
+    )
+
+    translation: Mapped[str] = mapped_column(
+        ForeignKey("bible_translations.code", ondelete="CASCADE"), primary_key=True
+    )
+    book: Mapped[int] = mapped_column(primary_key=True)  # 1 is Genesis, 66 is Revelation
+    chapter: Mapped[int] = mapped_column(primary_key=True)
+    verse: Mapped[int] = mapped_column(primary_key=True)
+    text: Mapped[str] = mapped_column(Text)
+
+
 class Church(Base):
     __tablename__ = "churches"
     __table_args__ = (
@@ -64,6 +101,9 @@ class Church(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(120))
     location: Mapped[str | None] = mapped_column(String(120))
+    # Which Bible to show for each language. Empty means the first one that is installed.
+    english_bible: Mapped[str | None] = mapped_column(String(16))
+    kiswahili_bible: Mapped[str | None] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
 
 
@@ -125,3 +165,45 @@ class TranscriptSegment(Base):
     # Empty when the operator chose the language.
     language_confidence: Mapped[float | None]
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+
+
+class ScriptureDetection(Base):
+    """A Bible passage that was heard or typed, and what the operator decided about it."""
+
+    __tablename__ = "scripture_detections"
+    __table_args__ = (
+        CheckConstraint(
+            "found_by IN ('reference', 'quotation', 'operator')", name="found_by_known"
+        ),
+        CheckConstraint("status IN ('pending', 'approved', 'rejected')", name="status_known"),
+        CheckConstraint("language IN ('en', 'sw')", name="language_known"),
+        CheckConstraint("book BETWEEN 1 AND 66 AND chapter > 0", name="passage_known"),
+        CheckConstraint("first_verse > 0", name="first_verse_above_zero"),
+        CheckConstraint("last_verse > first_verse", name="verses_in_order"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    service_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("services.id", ondelete="RESTRICT"), index=True
+    )
+    # Empty when the operator typed it, or deleted the line afterwards.
+    segment_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("transcript_segments.id", ondelete="SET NULL"), index=True
+    )
+    spoken_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    found_by: Mapped[str] = mapped_column(String(16))
+    heard: Mapped[str] = mapped_column(Text)
+    language: Mapped[str] = mapped_column(String(8))
+    book: Mapped[int]
+    chapter: Mapped[int]
+    first_verse: Mapped[int | None]  # empty means the whole chapter
+    last_verse: Mapped[int | None]  # empty means a single verse
+    certain: Mapped[bool]
+    note: Mapped[str] = mapped_column(Text)  # why it needs checking
+    alternatives: Mapped[list[str]] = mapped_column(JSON)
+    # What SautiNexa first understood. It differs from the passage when the operator corrected it.
+    first_understood: Mapped[str] = mapped_column(String(80))
+    translation: Mapped[str] = mapped_column(ForeignKey("bible_translations.code"))
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    decided_at: Mapped[datetime | None] = mapped_column(UtcDateTime)

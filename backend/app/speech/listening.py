@@ -27,12 +27,14 @@ class Listening:
         listen: Listen,
         save: Callable[[Utterance, Line], dict[str, Any]],
         notify: Notify,
+        find_scripture: Callable[[dict[str, Any]], list[dict[str, Any]]] = lambda line: [],
     ) -> None:
         self._engine = engine
         self._listen = listen
         self._previous: Language | None = None  # the language of the last line
         self._save = save
         self._notify = notify
+        self._find_scripture = find_scripture
         self._audio: queue.Queue[bytes | None] = queue.Queue()
         self._received = 0  # samples
         self._handled = 0
@@ -80,6 +82,16 @@ class Listening:
             heard = self._engine.transcribe(utterance.samples, self._listen, self._previous)
             for line in heard.lines:
                 self._previous = line.language
-                self._notify({"type": "line", "line": self._save(utterance, line)})
+                saved = self._save(utterance, line)
+                self._notify({"type": "line", "line": saved})
+                self._report_scripture(saved)
             if heard.left_out:
                 self._notify({"type": "left_out"})
+
+    def _report_scripture(self, line: dict[str, Any]) -> None:
+        try:
+            for detection in self._find_scripture(line):
+                self._notify({"type": "scripture", "detection": detection})
+        except Exception:
+            # The transcript matters more, so it carries on.
+            logger.exception("Scripture could not be checked in this line")

@@ -37,7 +37,14 @@ function activity(listening: Listening): string {
   return listening.speaking ? "Hearing speech…" : "Listening…";
 }
 
-export function TranscriptPanel({ service, listening }: { service: Service; listening: Listening }) {
+interface Props {
+  service: Service;
+  listening: Listening;
+  /** Scripture that was waiting in the deleted line goes with it. */
+  onDeleted: () => void;
+}
+
+export function TranscriptPanel({ service, listening, onDeleted }: Props) {
   const [saved, setSaved] = useState<TranscriptLine[] | null>(null);
   const [speech, setSpeech] = useState<SpeechStatus | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -84,6 +91,7 @@ export function TranscriptPanel({ service, listening }: { service: Service; list
     await deleteLine(service, line);
     setSaved((earlier) => earlier?.filter((other) => other.id !== line.id) ?? null);
     listening.forget(line);
+    onDeleted();
   }
 
   const known = microphones.some((m) => m.deviceId === deviceId);

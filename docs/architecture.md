@@ -37,12 +37,20 @@ touches the database. Both run on your own computer, so nothing needs the intern
 | The live connection checks which page is asking | Otherwise any website open in the browser could connect to it. |
 | The backend answers only this computer | There is no sign-in yet, so it must not be reachable from the network. |
 
+| References are found by fixed rules, not AI | The same words always give the same answer, and it cannot invent a verse. |
+| Every reference is checked against the Bibles before it is shown | A chapter or verse that does not exist is never offered. |
+| Quotations are found by comparing words with real Bible text | It works offline and takes a few thousandths of a second for each line. |
+| Bible text is in the database, loaded from files | Another licensed Bible is one more file and one entry in `bibles.json`. |
+| Approving sends back what was on the screen | If a passage changed while the operator was reading, it is not approved. |
+
 ## Tables
 
 Phase 1 added `churches`, and `services`, where each service belongs to one church. Phase 2 added
 `audio_sessions`, one for each press of Start listening, and `transcript_segments`, one for each line
 of text. A session records which model wrote its text, so models can be compared later. Phase 3
-added the language of each line, and how certain it is. The other tables in the product brief will be added in the phase that first uses them, so that each is
+added the language of each line, and how certain it is. Phase 4 added `bible_translations`,
+`bible_verses`, and `scripture_detections`, which keeps each passage, what was heard, what SautiNexa
+first understood, and the operator's decision. Each church also has its chosen Bibles. The other tables in the product brief will be added in the phase that first uses them, so that each is
 designed around working features.
 
 Each service is read through its church, and a test checks that one church's list never shows
@@ -88,6 +96,7 @@ All of these allow commercial use, as long as their licence notices are included
 One build tool that Tailwind brings in, `lightningcss`, uses MPL-2.0, which asks you to share changes
 only if you modify that tool itself.
 
-**Bible text is the main licensing risk ahead.** Many modern translations need written permission
-or a paid licence for commercial software, and the rules differ by country. Settle which English and
-Kiswahili translations you may use before Phase 4. No Bible text is included today.
+**Bible texts have their own licences.** `bible-versions.md` lists them. The Kiswahili Bible is
+CC BY-SA 4.0: keep its copyright notice, and if you change its words, share the changed text under
+the same licence and remove the Biblica name. The rest of SautiNexa does not fall under it, because
+the text is kept as a separate file. That is our reading, so ask a lawyer before you sell SautiNexa.

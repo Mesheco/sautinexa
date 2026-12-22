@@ -20,6 +20,8 @@ class ChurchRead(BaseModel):
     id: uuid.UUID
     name: str
     location: str | None
+    english_bible: str | None
+    kiswahili_bible: str | None
     created_at: datetime
 
 
@@ -44,6 +46,59 @@ class TranscriptLine(BaseModel):
     language: str
     language_confidence: float | None
     text: str
+
+
+class BibleRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str
+    name: str
+    language: str
+    licence: str
+    source: str
+
+
+class BibleChoice(BaseModel):
+    """Which Bible to show for each language. Leave one out to keep it as it is."""
+
+    english_bible: str | None = None
+    kiswahili_bible: str | None = None
+
+
+class VerseRead(BaseModel):
+    number: int
+    text: str
+
+
+class DetectionRead(BaseModel):
+    id: uuid.UUID
+    spoken_at: datetime
+    found_by: str
+    heard: str
+    language: str
+    label: str  # such as "Warumi 8:28"
+    certain: bool
+    note: str
+    alternatives: list[str]
+    translation: str
+    verses: list[VerseRead]
+    status: str
+
+
+PassageText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
+class DetectionCreate(BaseModel):
+    passage: PassageText
+
+
+class DetectionUpdate(BaseModel):
+    """Either a corrected passage, or a decision about the passage that the operator can see."""
+
+    passage: PassageText | None = None
+    status: Literal["pending", "approved", "rejected"] | None = None
+    # The label and Bible on the operator's screen, so that nothing unseen can be approved.
+    seen: str | None = None
 
 
 class SpeechStatus(BaseModel):

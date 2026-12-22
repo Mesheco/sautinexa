@@ -1,0 +1,42 @@
+[
+  {
+    "code": "KJV",
+    "name": "King James Version",
+    "language": "en",
+    "file": "kjv.tsv",
+    "licence": "Public domain in Kenya and most countries. In the United Kingdom, printing it needs permission from the Crown's printers.",
+    "source": "eBible.org, 1769 text, edition of 15 November 2026. Paragraph signs and the brackets around added words are left out."
+  },
+  {
+    "code": "BSB",
+    "name": "Berean Standard Bible",
+    "language": "en",
+    "file": "bsb.tsv",
+    "licence": "Public domain.",
+    "source": "eBible.org, edition of 7 December 2026, contributed by BSB Publishing, LLC."
+  },
+  {
+    "code": "WEB",
+    "name": "World English Bible",
+    "language": "en",
+    "file": "web.tsv",
+    "licence": "Public domain. \"World English Bible\" is a trademark of eBible.org, and only the unchanged text may use that name.",
+    "source": "eBible.org, 2020 stable text, edition of 21 December 2026."
+  },
+  {
+    "code": "ASV",
+    "name": "American Standard Version",
+    "language": "en",
+    "file": "asv.tsv",
+    "licence": "Public domain.",
+    "source": "eBible.org, 1901 text, edition of 7 December 2026. The brackets around added words are left out."
+  },
+  {
+    "code": "NENO",
+    "name": "Neno: Bibilia Takatifu",
+    "language": "sw",
+    "file": "neno.tsv",
+    "licence": "Biblica® Toleo Wazi Neno: Bibilia Takatifu™, copyright © 1984, 1989, 2009, 2015 Biblica, Inc. Creative Commons Attribution-ShareAlike 4.0 (creativecommons.org/licenses/by-sa/4.0). The words are unchanged.",
+    "source": "eBible.org, edition of 21 May 2025. The original work by Biblica, Inc. is available for free at www.biblica.com and open.bible."
+  }
+]

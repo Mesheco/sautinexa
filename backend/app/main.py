@@ -1,16 +1,21 @@
 """Starts the SautiNexa backend: python -m uvicorn app.main:app"""
 
+import logging
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.config import APP_VERSION, Settings
 from app.database import build_engine
-from app.routers import churches, health, transcripts
+from app.routers import churches, health, scripture, transcripts
+from app.scripture.bible import LibraryShelf, load_bibles
 from app.speech.engine import SpeechEngine
+
+logger = logging.getLogger(__name__)
 
 
 def create_app(settings: Settings | None = None, speech: SpeechEngine | None = None) -> FastAPI:
@@ -19,11 +24,17 @@ def create_app(settings: Settings | None = None, speech: SpeechEngine | None = N
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        try:
+            load_bibles(engine, settings.bibles_dir)
+        except (SQLAlchemyError, OSError, ValueError, KeyError):
+            # Listening still works without them, and the scripture panel says what is missing.
+            logger.exception("The Bibles could not be loaded")
         yield
         engine.dispose()
 
     app = FastAPI(title="SautiNexa", version=APP_VERSION, lifespan=lifespan)
     app.state.engine = engine
+    app.state.library = LibraryShelf(engine)
     app.state.speech = speech or SpeechEngine(settings)
     # Held while listening, because one computer follows one microphone at a time.
     app.state.listening_lock = threading.Lock()
@@ -32,6 +43,7 @@ def create_app(settings: Settings | None = None, speech: SpeechEngine | None = N
     app.include_router(health.router)
     app.include_router(churches.router)
     app.include_router(transcripts.router)
+    app.include_router(scripture.router)
     return app
 
 

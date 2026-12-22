@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type Listen, listenAddress, type Service, type TranscriptLine } from "./api";
+import {
+  type Detection,
+  type Listen,
+  listenAddress,
+  type Service,
+  type TranscriptLine,
+} from "./api";
 import { explainMicrophoneProblem, type Microphone, openMicrophone } from "./microphone";
 
 export type Phase = "idle" | "starting" | "listening" | "finishing";
@@ -10,6 +16,8 @@ export interface Listening {
   serviceId: string | null;
   /** Lines heard since the last press of Start. */
   lines: TranscriptLine[];
+  /** Scripture found since the last press of Start. The same one comes again if it grows. */
+  detections: Detection[];
   speaking: boolean;
   behindSeconds: number;
   level: number;
@@ -32,6 +40,7 @@ export function useListening(): Listening {
   const [phase, setPhase] = useState<Phase>("idle");
   const [serviceId, setServiceId] = useState<string | null>(null);
   const [lines, setLines] = useState<TranscriptLine[]>([]);
+  const [detections, setDetections] = useState<Detection[]>([]);
   const [status, setStatus] = useState({ speaking: false, behindSeconds: 0 });
   const [level, setLevel] = useState(0);
   const [silent, setSilent] = useState(false);
@@ -60,6 +69,7 @@ export function useListening(): Listening {
     setPhase("starting");
     setServiceId(service.id);
     setLines([]);
+    setDetections([]);
     setLeftOut(0);
     setProblem("");
     setStatus({ speaking: false, behindSeconds: 0 });
@@ -101,6 +111,8 @@ export function useListening(): Listening {
         setStatus({ speaking: message.speaking, behindSeconds: message.behind_seconds });
       } else if (message.type === "line") {
         setLines((earlier) => [...earlier, message.line]);
+      } else if (message.type === "scripture") {
+        setDetections((earlier) => [...earlier, message.detection]);
       } else if (message.type === "left_out") {
         setLeftOut((count) => count + 1);
       } else {
@@ -137,5 +149,18 @@ export function useListening(): Listening {
     [],
   );
 
-  return { phase, serviceId, lines, ...status, level, silent, leftOut, problem, start, stop, forget };
+  return {
+    phase,
+    serviceId,
+    lines,
+    detections,
+    ...status,
+    level,
+    silent,
+    leftOut,
+    problem,
+    start,
+    stop,
+    forget,
+  };
 }

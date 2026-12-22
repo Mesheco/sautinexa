@@ -4,6 +4,9 @@ export interface Church {
   id: string;
   name: string;
   location: string | null;
+  /** Codes of the Bibles to show. Null means the first one installed. */
+  english_bible: string | null;
+  kiswahili_bible: string | null;
 }
 
 export interface Service {
@@ -34,6 +37,35 @@ export interface TranscriptLine {
   /** From 0.5, a guess, to 1. Null when the operator chose the language. */
   language_confidence: number | null;
   text: string;
+}
+
+export interface Bible {
+  code: string;
+  name: string;
+  language: Language;
+  licence: string;
+  source: string;
+}
+
+export type Decision = "pending" | "approved" | "rejected";
+
+/** A Bible passage that was heard or typed. */
+export interface Detection {
+  id: string;
+  spoken_at: string;
+  found_by: "reference" | "quotation" | "operator";
+  heard: string;
+  language: Language;
+  /** Such as "Warumi 8:28". */
+  label: string;
+  certain: boolean;
+  /** Why it needs checking. */
+  note: string;
+  alternatives: string[];
+  /** The code of the Bible that the text comes from. */
+  translation: string;
+  verses: { number: number; text: string }[];
+  status: Decision;
 }
 
 async function request<T>(
@@ -89,6 +121,32 @@ export const getTranscript = (service: Service) =>
 
 export const deleteLine = (service: Service, line: TranscriptLine) =>
   request<void>(`${servicePath(service)}/transcript/${line.id}`, undefined, "DELETE");
+
+export const listBibles = () => request<Bible[]>("/bibles");
+
+export const chooseBible = (churchId: string, language: Language, code: string) =>
+  request<Church>(
+    `/churches/${churchId}/bibles`,
+    { [language === "en" ? "english_bible" : "kiswahili_bible"]: code },
+    "PATCH",
+  );
+
+export const getDetections = (service: Service) =>
+  request<Detection[]>(`${servicePath(service)}/scripture`);
+
+export const addPassage = (service: Service, passage: string) =>
+  request<Detection>(`${servicePath(service)}/scripture`, { passage });
+
+export const correctPassage = (service: Service, detection: Detection, passage: string) =>
+  request<Detection>(`${servicePath(service)}/scripture/${detection.id}`, { passage }, "PATCH");
+
+/** Sends what is on screen too, so that a passage nobody has read cannot be approved. */
+export const decide = (service: Service, detection: Detection, status: Decision) =>
+  request<Detection>(
+    `${servicePath(service)}/scripture/${detection.id}`,
+    { status, seen: `${detection.label} ${detection.translation}` },
+    "PATCH",
+  );
 
 /** Where live audio is sent. */
 export const listenAddress = (service: Service, language: Listen) =>

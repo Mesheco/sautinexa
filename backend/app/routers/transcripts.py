@@ -1,23 +1,27 @@
 """Live listening over a WebSocket, and the transcripts that it saves."""
 
 import asyncio
+import logging
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, get_args
 
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.models import AudioSession, Service, TranscriptSegment, utc_now
+from app.models import AudioSession, ScriptureDetection, Service, TranscriptSegment, utc_now
 from app.routers.churches import CurrentService, DbSession
+from app.routers.scripture import last_place, save_found, to_read
 from app.schemas import SpeechStatus, TranscriptLine
+from app.scripture.finder import ScriptureFinder
 from app.speech.engine import Line, SpeechError, Utterance
 from app.speech.language import Listen
 from app.speech.listening import Listening
 
 router = APIRouter(prefix="/api", tags=["transcripts"])
+logger = logging.getLogger(__name__)
 SERVICE = "/churches/{church_id}/services/{service_id}"
 
 # Browsers let any website open a WebSocket to this computer, so check who is asking.
@@ -60,6 +64,12 @@ def delete_line(line_id: uuid.UUID, service: CurrentService, session: DbSession)
         or session.get_one(AudioSession, segment.audio_session_id).service_id != service.id
     ):
         raise HTTPException(404, "This line was already deleted")
+    # Passages that were approved or rejected stay in the records. Waiting ones go with the line.
+    session.execute(
+        delete(ScriptureDetection).where(
+            ScriptureDetection.segment_id == segment.id, ScriptureDetection.status == "pending"
+        )
+    )
     session.delete(segment)
     session.commit()
 
@@ -70,7 +80,8 @@ async def listen(
 ) -> None:
     """The dashboard sends 16 kHz, 16-bit audio, then the word "stop".
 
-    SautiNexa answers with JSON messages: ready, status, line, left_out, done or error.
+    SautiNexa answers with JSON messages: ready, status, line, scripture, left_out, done or
+    error.
     """
     if websocket.headers.get("origin") not in DASHBOARDS:
         await websocket.close(1008)
@@ -86,6 +97,7 @@ async def listen(
         audio = await run_in_threadpool(begin, state, church_id, service_id, language)
         if audio is None:
             raise SpeechError("Service not found")
+        finder = await run_in_threadpool(open_finder, state, service_id)
     except SpeechError as error:
         state.listening_lock.release()
         await refuse(websocket, str(error))
@@ -121,7 +133,25 @@ async def listen(
             session.commit()
             return to_line(segment, audio).model_dump(mode="json")
 
-    listening = Listening(state.speech, language, save, notify)
+    def find_scripture(line: dict[str, Any]) -> list[dict[str, Any]]:
+        if finder is None:
+            return []
+        with Session(state.engine) as session:
+            saved = [
+                save_found(
+                    session,
+                    service_id,
+                    uuid.UUID(line["id"]),
+                    datetime.fromisoformat(line["spoken_at"]),
+                    line["language"],
+                    found,
+                )
+                for found in finder.find(line["text"], line["language"])
+            ]
+            session.commit()
+            return [to_read(session, one).model_dump(mode="json") for one in saved if one]
+
+    listening = Listening(state.speech, language, save, notify, find_scripture)
     listening.start()
     sender = asyncio.create_task(send_messages(websocket, messages))
     try:
@@ -150,6 +180,17 @@ def begin(
         session.add(audio)
         session.commit()
         return audio
+
+
+def open_finder(state: Any, service_id: uuid.UUID) -> ScriptureFinder | None:
+    """Without it the transcript still works, so a problem here must not stop listening."""
+    try:
+        library = state.library.open()
+        with Session(state.engine) as session:
+            return ScriptureFinder(library, last_place(session, service_id))
+    except Exception:
+        logger.exception("Scripture cannot be detected")
+        return None
 
 
 def end(state: Any, audio_id: uuid.UUID) -> None:
