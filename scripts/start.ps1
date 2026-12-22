@@ -1,0 +1,53 @@
+# Starts SautiNexa and opens it in your browser. Press Ctrl+C here to stop it.
+
+param([switch]$NoBrowser)
+
+. (Join-Path $PSScriptRoot "common.ps1")
+
+$python = Get-ProjectPython
+$vite = Join-Path $Frontend "node_modules/vite/bin/vite.js"
+if (-not (Test-Path $vite)) { throw "The dashboard is not set up yet. Run .\scripts\setup.ps1 first." }
+
+function Test-PortInUse {
+    param([int]$Port)
+    $client = New-Object System.Net.Sockets.TcpClient
+    try { $client.Connect("127.0.0.1", $Port); return $true }
+    catch { return $false }
+    finally { $client.Close() }
+}
+
+foreach ($port in 8000, 5173) {
+    if (Test-PortInUse $port) {
+        throw "Port $port is already in use. SautiNexa may already be running in another window."
+    }
+}
+
+Invoke-Checked "Updating the database" {
+    & $python -m alembic -c (Join-Path $Backend "alembic.ini") upgrade head
+}
+
+Write-Host ""
+Write-Host "== Starting the backend" -ForegroundColor Cyan
+$server = Start-Process -FilePath $python -WorkingDirectory $Backend -NoNewWindow -PassThru `
+    -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000", "--no-access-log"
+
+try {
+    $ready = $false
+    for ($try = 0; $try -lt 60 -and -not $ready; $try++) {
+        if ($server.HasExited) { throw "The backend stopped. The reason is in the messages above." }
+        Start-Sleep -Milliseconds 500
+        $ready = Test-PortInUse 8000
+    }
+    if (-not $ready) { throw "The backend did not start within 30 seconds." }
+
+    Write-Host ""
+    Write-Host "SautiNexa is running at http://127.0.0.1:5173 (press Ctrl+C to stop)" -ForegroundColor Green
+    Push-Location $Frontend
+    try {
+        if ($NoBrowser) { node $vite } else { node $vite --open }
+    }
+    finally { Pop-Location }
+}
+finally {
+    if (-not $server.HasExited) { Stop-Process -Id $server.Id -ErrorAction SilentlyContinue }
+}

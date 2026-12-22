@@ -1,0 +1,46 @@
+import { Plus } from "lucide-react";
+import type { Service } from "../api";
+
+const formatTime = new Intl.DateTimeFormat(undefined, {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+interface Props {
+  services: Service[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onAdd: () => void;
+}
+
+export function ServiceList({ services, selectedId, onSelect, onAdd }: Props) {
+  return (
+    <nav aria-label="Services" className="flex flex-col border-line max-lg:border-b lg:border-r">
+      <div className="flex items-center justify-between px-4 py-3">
+        <h2 className="font-semibold">Services</h2>
+        <button className="button-quiet" onClick={onAdd}>
+          <Plus size={15} aria-hidden /> New service
+        </button>
+      </div>
+      <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 pb-3 max-lg:max-h-48">
+        {services.map((service) => (
+          <li key={service.id}>
+            <button
+              onClick={() => onSelect(service.id)}
+              aria-current={service.id === selectedId}
+              className="w-full rounded-md px-3 py-2.5 text-left hover:bg-raised aria-current:bg-raised aria-current:inset-ring aria-current:inset-ring-gold"
+            >
+              <span className="block font-medium wrap-anywhere">{service.name}</span>
+              <time dateTime={service.starts_at} className="text-muted tabular-nums">
+                {formatTime.format(new Date(service.starts_at))}
+              </time>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
