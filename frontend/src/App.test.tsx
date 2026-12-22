@@ -126,7 +126,7 @@ class FakeSocket {
   /** The newest connection for live audio. */
   static latest: FakeSocket;
   /** The newest connection that follows the projector. */
-  static screen: FakeSocket;
+  static screen: FakeSocket | undefined;
   readyState = 1;
   sent: unknown[] = [];
   onmessage?: (event: { data: string }) => void;
@@ -171,6 +171,7 @@ beforeEach(() => {
     microphone = events;
     return { deviceId: "mixer", close: closeMicrophone };
   });
+  FakeSocket.screen = undefined;
   vi.stubGlobal("WebSocket", FakeSocket);
   backendRunning = true;
   databaseReady = true;
@@ -262,12 +263,20 @@ test("a database problem is explained", async () => {
   expect(screen.getByText("Needs updating")).toBeTruthy();
 });
 
+/** The connection that follows the projector, once the page has opened it. */
+const projector = () =>
+  vi.waitFor(() => {
+    if (!FakeSocket.screen?.onmessage) throw new Error("Not connected yet");
+    return FakeSocket.screen;
+  });
+
 async function openService() {
   const user = userEvent.setup();
   churches = [{ id: "c1", name: "Neema Chapel", location: null, ...noChoice }];
   services = [sunday("s1", "c1", "Morning"), sunday("s2", "c1", "Evening")];
   render(<App />);
   await screen.findByRole("heading", { name: "Morning" });
+  await projector();
   return user;
 }
 
@@ -564,14 +573,14 @@ const romansOnScreen: ScreenState = {
 test("an approved passage is projected, and is marked while it is on screen", async () => {
   detections = [{ ...romans, status: "approved" }];
   const user = await openService();
-  FakeSocket.screen.says(emptyScreen);
+  (await projector()).says(emptyScreen);
   expect(screen.getByText(/Nothing on screen/)).toBeTruthy();
   await user.click(await screen.findByRole("button", { name: "Project Romans 8:28" }));
   expect(screenCalls).toEqual([
     { url: "/api/churches/c1/services/s1/scripture/d1/projection", method: "PUT", data: null },
   ]);
 
-  FakeSocket.screen.says(romansOnScreen);
+  (await projector()).says(romansOnScreen);
   expect(screen.getByRole("list", { name: "Approved" }).textContent).toContain("On screen");
   expect(screen.queryByRole("button", { name: "Undo Romans 8:28" })).toBeNull();
 });
@@ -606,7 +615,7 @@ test("a passage that changed is not projected with one press", async () => {
 
 test("the slide buttons say what they do to the slide that the operator sees", async () => {
   const user = await openService();
-  FakeSocket.screen.says(romansOnScreen);
+  (await projector()).says(romansOnScreen);
   for (const name of ["Next slide", "Previous slide", "Hide text", "Clear"])
     await user.click(button(name));
   expect(screenCalls.map((call) => call.data)).toEqual([
@@ -615,16 +624,16 @@ test("the slide buttons say what they do to the slide that the operator sees", a
     { action: "hide", version: 7 },
     { action: "clear", version: 7 },
   ]);
-  FakeSocket.screen.says({ ...romansOnScreen, hidden: true });
+  (await projector()).says({ ...romansOnScreen, hidden: true });
   expect(button("Show text")).toBeTruthy();
-  FakeSocket.screen.closes();
+  (await projector()).closes();
   expect(screen.getByRole("alert").textContent).toContain("connection to the projector was lost");
   expect(button("Next slide").disabled).toBe(true);
 });
 
 test("the look of the slides can be changed", async () => {
   const user = await openService();
-  FakeSocket.screen.says(emptyScreen);
+  (await projector()).says(emptyScreen);
   await user.selectOptions(screen.getByLabelText("Theme"), "blue");
   await user.selectOptions(screen.getByLabelText("Text size"), "extra");
   expect(screenCalls.map((call) => call.data)).toEqual([{ theme: "blue" }, { text_size: "extra" }]);
@@ -634,7 +643,7 @@ test("the look of the slides can be changed", async () => {
 
 test("a blocked projector window is explained", async () => {
   const user = await openService();
-  FakeSocket.screen.says(emptyScreen);
+  (await projector()).says(emptyScreen);
   vi.stubGlobal("open", () => null);
   await user.click(button("Open projector window"));
   expect(screen.getByRole("alert").textContent).toContain("Allow pop-ups");
@@ -659,15 +668,15 @@ test("the projector keeps the last slide when the connection drops", async () =>
     removeEventListener: () => {},
   }));
   const { container } = render(<ProjectorPage churchId="c1" obs={false} />);
-  expect(FakeSocket.screen.url).toContain("/api/churches/c1/screen/live?view=projector");
-  FakeSocket.screen.says(romansOnScreen);
-  FakeSocket.screen.closes();
+  expect((await projector()).url).toContain("/api/churches/c1/screen/live?view=projector");
+  (await projector()).says(romansOnScreen);
+  (await projector()).closes();
   expect(container.textContent).toContain("all things work together for good");
   expect(container.textContent).toContain("King James Version");
   expect(screen.queryByRole("button")).toBeNull(); // nothing for the congregation to see
 
-  const first = FakeSocket.screen;
-  await vi.waitFor(() => expect(FakeSocket.screen).not.toBe(first), 2000);
-  FakeSocket.screen.says({ ...romansOnScreen, hidden: true });
+  FakeSocket.screen = undefined;
+  await vi.waitFor(() => expect(FakeSocket.screen).toBeTruthy(), 2000);
+  (await projector()).says({ ...romansOnScreen, hidden: true });
   expect(container.textContent).not.toContain("all things");
 });
