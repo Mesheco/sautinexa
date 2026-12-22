@@ -1,14 +1,23 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App from "./App";
-import type { Church, Service } from "./api";
+import type { Church, Service, TranscriptLine } from "./api";
+import { openMicrophone } from "./microphone";
+
+vi.mock("./microphone", async (original) => ({
+  ...(await original<typeof import("./microphone")>()),
+  listMicrophones: async () => [{ deviceId: "mixer", label: "Church mixer" }],
+  openMicrophone: vi.fn(),
+}));
 
 // A small stand-in for the backend, so these tests need no server.
 let backendRunning: boolean;
 let databaseReady: boolean;
 let churches: Church[];
 let services: Service[];
+let savedLines: TranscriptLine[];
+let modelsInstalled: boolean;
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -20,11 +29,14 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
     return reply(
       {
         status: databaseReady ? "ok" : "error",
-        version: "0.1.0",
+        version: "0.2.0",
         database: { connected: true, up_to_date: databaseReady, revision: null },
       },
       databaseReady ? 200 : 503,
     );
+
+  if (url === "/api/speech") return reply({ en: modelsInstalled, sw: modelsInstalled });
+  if (url.endsWith("/transcript")) return reply(savedLines);
 
   if (url === "/api/churches") {
     if (!data) return reply(churches);
@@ -42,7 +54,48 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
   return reply(service, 201);
 }
 
+/** Stands in for the live connection. Tests decide what the backend says. */
+class FakeSocket {
+  static readonly OPEN = 1;
+  static latest: FakeSocket;
+  readyState = 1;
+  sent: unknown[] = [];
+  onmessage?: (event: { data: string }) => void;
+  onclose?: () => void;
+  constructor(readonly url: string) {
+    FakeSocket.latest = this;
+  }
+  send(data: unknown) {
+    this.sent.push(data);
+  }
+  close() {}
+  says(message: object) {
+    act(() => this.onmessage?.({ data: JSON.stringify(message) }));
+  }
+  closes() {
+    act(() => this.onclose?.());
+  }
+}
+
+const line = (id: string, text: string): TranscriptLine => ({
+  id,
+  spoken_at: "2026-12-27T06:01:00Z",
+  language: "en",
+  text,
+});
+
+const closeMicrophone = vi.fn();
+let microphone: Parameters<typeof openMicrophone>[1];
+
 beforeEach(() => {
+  savedLines = [];
+  modelsInstalled = true;
+  closeMicrophone.mockClear();
+  vi.mocked(openMicrophone).mockImplementation(async (_deviceId, events) => {
+    microphone = events;
+    return { deviceId: "mixer", close: closeMicrophone };
+  });
+  vi.stubGlobal("WebSocket", FakeSocket);
   backendRunning = true;
   databaseReady = true;
   churches = [];
@@ -129,4 +182,118 @@ test("a database problem is explained", async () => {
 
   expect(await screen.findByText("The database is not ready")).toBeTruthy();
   expect(screen.getByText("Needs updating")).toBeTruthy();
+});
+
+async function openService() {
+  const user = userEvent.setup();
+  churches = [{ id: "c1", name: "Neema Chapel", location: null }];
+  services = [sunday("s1", "c1", "Morning"), sunday("s2", "c1", "Evening")];
+  render(<App />);
+  await screen.findByRole("heading", { name: "Morning" });
+  return user;
+}
+
+const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+
+async function startListening(user: ReturnType<typeof userEvent.setup>) {
+  await vi.waitFor(() => expect(button("Start listening").disabled).toBe(false));
+  await user.click(button("Start listening"));
+  await vi.waitFor(() => expect(FakeSocket.latest?.onclose).toBeTruthy());
+}
+
+const shownLines = () =>
+  within(screen.getByRole("list", { name: "Transcript lines" }))
+    .getAllByRole("listitem")
+    .map((item) => item.querySelector("p")?.textContent);
+
+test("speech is sent to the backend and its words are shown", async () => {
+  savedLines = [line("l1", "Welcome.")];
+  const user = await openService();
+  await user.selectOptions(screen.getByLabelText("Spoken language"), "sw");
+  await startListening(user);
+  const socket = FakeSocket.latest;
+  expect(socket.url).toContain("/api/churches/c1/services/s1/listen?language=sw");
+
+  const early = new ArrayBuffer(2);
+  const audio = new ArrayBuffer(4);
+  act(() => microphone.onAudio(early, 0.5)); // the backend is not ready yet
+  socket.says({ type: "ready" });
+  act(() => microphone.onAudio(audio, 0.5));
+  expect(socket.sent).toEqual([audio]);
+
+  socket.says({ type: "status", speaking: true, behind_seconds: 0 });
+  expect(screen.getByText("Hearing speech…")).toBeTruthy();
+  socket.says({ type: "line", line: line("l2", "Karibuni.") });
+  expect(shownLines()).toEqual(["Welcome.", "Karibuni."]);
+
+  await user.click(button("Stop"));
+  expect(closeMicrophone).toHaveBeenCalled();
+  expect(socket.sent.at(-1)).toBe("stop");
+  socket.says({ type: "line", line: line("l3", "Amina.") });
+  socket.says({ type: "done" });
+  socket.closes();
+  expect(shownLines()).toEqual(["Welcome.", "Karibuni.", "Amina."]);
+  expect(button("Start listening")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("the service cannot be changed while listening", async () => {
+  const user = await openService();
+  await startListening(user);
+  FakeSocket.latest.says({ type: "ready" });
+
+  expect(button("New service").disabled).toBe(true);
+  expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Church" }).disabled).toBe(true);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: /Evening/ }).disabled).toBe(true);
+});
+
+test("a blocked microphone is explained", async () => {
+  vi.mocked(openMicrophone).mockRejectedValue(new DOMException("", "NotAllowedError"));
+  const user = await openService();
+  await vi.waitFor(() => expect(button("Start listening").disabled).toBe(false));
+  await user.click(button("Start listening"));
+
+  expect((await screen.findByRole("alert")).textContent).toContain("microphone is blocked");
+  expect(button("Start listening").disabled).toBe(false);
+});
+
+test("a silent microphone and a slow computer are pointed out", async () => {
+  const user = await openService();
+  await startListening(user);
+  FakeSocket.latest.says({ type: "ready" });
+  const now = Date.now();
+  vi.spyOn(Date, "now").mockReturnValue(now + 6000);
+  act(() => microphone.onAudio(new ArrayBuffer(2), 0));
+  expect(screen.getByRole("alert").textContent).toContain("No sound is coming");
+  act(() => microphone.onAudio(new ArrayBuffer(2), 0.3));
+  expect(screen.queryByRole("alert")).toBeNull();
+  vi.mocked(Date.now).mockRestore();
+
+  FakeSocket.latest.says({ type: "status", speaking: false, behind_seconds: 31.2 });
+  expect(screen.getByText(/31 seconds behind/)).toBeTruthy();
+});
+
+test("unplugging the microphone or losing the backend is explained", async () => {
+  const user = await openService();
+  await startListening(user);
+  FakeSocket.latest.says({ type: "ready" });
+  act(() => microphone.onLost());
+  expect(screen.getByRole("alert").textContent).toContain("microphone was disconnected");
+  expect(FakeSocket.latest.sent).toEqual(["stop"]);
+  FakeSocket.latest.says({ type: "done" });
+  FakeSocket.latest.closes();
+
+  const first = FakeSocket.latest;
+  await user.click(button("Start listening"));
+  await vi.waitFor(() => expect(FakeSocket.latest).not.toBe(first));
+  FakeSocket.latest.says({ type: "ready" });
+  FakeSocket.latest.closes();
+  expect(screen.getByRole("alert").textContent).toContain("Earlier lines are saved");
+});
+
+test("missing speech models are explained", async () => {
+  modelsInstalled = false;
+  await openService();
+  expect((await screen.findByRole("alert")).textContent).toContain("setup.ps1");
+  expect(button("Start listening").disabled).toBe(true);
 });

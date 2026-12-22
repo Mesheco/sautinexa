@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     MetaData,
     String,
+    Text,
     TypeDecorator,
     UniqueConstraint,
 )
@@ -79,4 +80,41 @@ class Service(Base):
     church_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("churches.id", ondelete="RESTRICT"))
     name: Mapped[str] = mapped_column(String(120))
     starts_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+
+
+class AudioSession(Base):
+    """One press of Start listening. Only the words are saved, never the sound."""
+
+    __tablename__ = "audio_sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    service_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("services.id", ondelete="RESTRICT"), index=True
+    )
+    language: Mapped[str] = mapped_column(String(8))
+    # Which model wrote the text, so results from different models can be compared later.
+    model: Mapped[str] = mapped_column(String(80))
+    started_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    # Stays empty if SautiNexa was closed while listening.
+    ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
+class TranscriptSegment(Base):
+    """One line of the transcript, timed from the start of its audio session."""
+
+    __tablename__ = "transcript_segments"
+    __table_args__ = (
+        UniqueConstraint("audio_session_id", "start_ms"),
+        CheckConstraint("start_ms >= 0 AND end_ms > start_ms", name="times_in_order"),
+        CheckConstraint("length(trim(text)) > 0", name="text_not_blank"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    audio_session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("audio_sessions.id", ondelete="RESTRICT")
+    )
+    start_ms: Mapped[int]
+    end_ms: Mapped[int]
+    text: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)

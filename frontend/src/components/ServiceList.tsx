@@ -12,16 +12,18 @@ const formatTime = new Intl.DateTimeFormat(undefined, {
 interface Props {
   services: Service[];
   selectedId: string | null;
+  /** While listening, so that the transcript cannot end up under another service. */
+  locked: boolean;
   onSelect: (id: string) => void;
   onAdd: () => void;
 }
 
-export function ServiceList({ services, selectedId, onSelect, onAdd }: Props) {
+export function ServiceList({ services, selectedId, locked, onSelect, onAdd }: Props) {
   return (
     <nav aria-label="Services" className="flex flex-col border-line max-lg:border-b lg:border-r">
       <div className="flex items-center justify-between px-4 py-3">
         <h2 className="font-semibold">Services</h2>
-        <button className="button-quiet" onClick={onAdd}>
+        <button className="button-quiet" disabled={locked} onClick={onAdd}>
           <Plus size={15} aria-hidden /> New service
         </button>
       </div>
@@ -30,8 +32,9 @@ export function ServiceList({ services, selectedId, onSelect, onAdd }: Props) {
           <li key={service.id}>
             <button
               onClick={() => onSelect(service.id)}
+              disabled={locked}
               aria-current={service.id === selectedId}
-              className="w-full rounded-md px-3 py-2.5 text-left hover:bg-raised aria-current:bg-raised aria-current:inset-ring aria-current:inset-ring-gold"
+              className="w-full rounded-md px-3 py-2.5 text-left enabled:hover:bg-raised disabled:not-aria-current:opacity-60 aria-current:bg-raised aria-current:inset-ring aria-current:inset-ring-gold"
             >
               <span className="block font-medium wrap-anywhere">{service.name}</span>
               <time dateTime={service.starts_at} className="text-muted tabular-nums">

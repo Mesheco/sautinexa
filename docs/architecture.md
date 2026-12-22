@@ -5,6 +5,14 @@ Browser dashboard            Python backend              Local file
 React, port 5173   -- /api -->  FastAPI, port 8000  -->  SQLite database
 ```
 
+Live audio takes its own path:
+
+```text
+Microphone -> browser (16 kHz) -> live connection -> find speech -> speech model -> SQLite
+                                                                         |
+                                            words appear in the dashboard
+```
+
 The dashboard is what the operator sees. It asks the backend for everything, and only the backend
 touches the database. Both run on your own computer, so nothing needs the internet after setup.
 
@@ -17,11 +25,20 @@ touches the database. Both run on your own computer, so nothing needs the intern
 | Records have random IDs | Two computers working offline will not create the same ID, which matters when they synchronise in Phase 7. |
 | Times are saved in UTC | Each computer then shows them in its own time zone. |
 | The database changes only through migrations | An update can add tables without losing a church's records. |
+| The browser captures the sound | It already lists every microphone and mixer, asks permission, and converts the sound. No extra Windows audio library is needed. |
+| Audio is cut at pauses, not in overlapping pieces | Overlapping pieces hear some words twice, and those then have to be removed. A cut at a pause does not split a word. Speech without a pause is cut after 25 seconds. |
+| One speech library, sherpa-onnx, instead of faster-whisper | It runs Whisper and also the Kiswahili model below. |
+| Whisper for English, Omnilingual for Kiswahili | Whisper was poor at Kiswahili in our test. See `phase-2-report.md`. |
+| Speech recognition has its own thread | If the computer falls behind, sound waits in a queue. It is not dropped. |
+| Sound is never saved | It is private and large. Only the words are kept. |
+| The live connection checks which page is asking | Otherwise any website open in the browser could connect to it. |
 | The backend answers only this computer | There is no sign-in yet, so it must not be reachable from the network. |
 
 ## Tables
 
-Phase 1 has two tables: `churches`, and `services`, where each service belongs to one church. The
+Phase 1 added `churches`, and `services`, where each service belongs to one church. Phase 2 added
+`audio_sessions`, one for each press of Start listening, and `transcript_segments`, one for each line
+of text. A session records which model wrote its text, so models can be compared later. The
 other tables in the product brief will be added in the phase that first uses them, so that each is
 designed around working features.
 
@@ -31,7 +48,8 @@ must exist before SautiNexa runs on a network or in the cloud.
 
 ## Libraries and licences
 
-These are the libraries we chose directly. Each was the newest version on 22 December 2026.
+These are the libraries we chose directly. Each was the newest version on 22 December 2026,
+except that Python 3.11 gets an older NumPy.
 
 | Library | Why we need it | Licence |
 | --- | --- | --- |
@@ -40,10 +58,24 @@ These are the libraries we chose directly. Each was the newest version on 22 Dec
 | SQLAlchemy | Reads and writes the database, and also supports PostgreSQL | MIT |
 | Alembic | Applies database migrations | MIT |
 | pydantic-settings | Reads settings from `.env` | MIT |
+| websockets | Carries live audio and text | BSD-3-Clause |
+| sherpa-onnx | Runs the speech models | Apache-2.0 |
+| NumPy | Handles sound as numbers | BSD-3-Clause and others |
 | React | Builds the dashboard | MIT |
 | Lucide | Icons | ISC |
 | Vite, Tailwind CSS, TypeScript | Build and style the dashboard | MIT, MIT, Apache-2.0 |
 | pytest, HTTPX2, Ruff, Vitest, Testing Library, jsdom | Testing only | MIT or BSD-3-Clause |
+
+Speech models, downloaded by setup from the sherpa-onnx project on GitHub:
+
+| Model | Use | Licence |
+| --- | --- | --- |
+| Whisper base (OpenAI) | English | MIT |
+| Omnilingual ASR 300M (Meta) | Kiswahili | Apache-2.0 |
+| Silero VAD | Finds speech | MIT |
+
+Setup changes one part of the Omnilingual model, so that it writes only Latin letters. Its licence
+asks us to say so if we give the changed model to others.
 
 All of these allow commercial use, as long as their licence notices are included with the product.
 One build tool that Tailwind brings in, `lightningcss`, uses MPL-2.0, which asks you to share changes

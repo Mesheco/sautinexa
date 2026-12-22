@@ -13,6 +13,7 @@ import { ServiceList } from "./components/ServiceList";
 import { StatusBar } from "./components/StatusBar";
 import { Workspace } from "./components/Workspace";
 import { useHealth } from "./useHealth";
+import { useListening } from "./useListening";
 
 const SAVED_CHURCH = "sautinexa.church";
 
@@ -34,6 +35,9 @@ function Message({ title, children }: { title: string; children: string }) {
 export default function App() {
   const health = useHealth();
   const ready = health?.status === "ok";
+  // Kept here, so listening carries on even if the panels are redrawn.
+  const listening = useListening();
+  const busy = listening.phase !== "idle";
 
   const [churches, setChurches] = useState<Church[] | null>(null);
   const [churchId, setChurchId] = useState(() => localStorage.getItem(SAVED_CHURCH));
@@ -149,10 +153,11 @@ export default function App() {
         <ServiceList
           services={services}
           selectedId={service.id}
+          locked={busy}
           onSelect={setServiceId}
           onAdd={() => setAdding("service")}
         />
-        <Workspace service={service} />
+        <Workspace service={service} listening={listening} />
       </div>
     );
   }
@@ -169,6 +174,7 @@ export default function App() {
               aria-label="Church"
               className="field max-w-64 py-1.5"
               value={church.id}
+              disabled={busy}
               onChange={(event) => selectChurch(event.target.value)}
             >
               {churches.map((c) => (
@@ -177,14 +183,18 @@ export default function App() {
                 </option>
               ))}
             </select>
-            <button className="button-quiet shrink-0" onClick={() => setAdding("church")}>
+            <button
+              className="button-quiet shrink-0"
+              disabled={busy}
+              onClick={() => setAdding("church")}
+            >
               <Plus size={15} aria-hidden /> Add church
             </button>
           </div>
         )}
       </header>
       <main className="flex min-h-0 flex-1 lg:overflow-y-auto">{mainArea()}</main>
-      <StatusBar health={health} />
+      <StatusBar health={health} listening={busy} />
     </div>
   );
 }

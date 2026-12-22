@@ -12,3 +12,6 @@ dist/
 # Local data and secrets: never commit these
 backend/data/
 .env
+
+# Speech models: large, and setup.ps1 downloads them
+backend/models/

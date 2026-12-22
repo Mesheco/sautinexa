@@ -19,6 +19,18 @@ export interface Health {
   database: { connected: boolean; up_to_date: boolean; revision: string | null };
 }
 
+export type Language = "en" | "sw";
+
+/** Which languages have their speech models installed. */
+export type SpeechStatus = Record<Language, boolean>;
+
+export interface TranscriptLine {
+  id: string;
+  spoken_at: string;
+  language: Language;
+  text: string;
+}
+
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api${path}`, {
     method: body ? "POST" : "GET",
@@ -56,3 +68,15 @@ export const listServices = (churchId: string) =>
 
 export const createService = (churchId: string, name: string, startsAt: Date) =>
   request<Service>(`/churches/${churchId}/services`, { name, starts_at: startsAt.toISOString() });
+
+const servicePath = (service: Service) =>
+  `/churches/${service.church_id}/services/${service.id}`;
+
+export const getSpeechStatus = () => request<SpeechStatus>("/speech");
+
+export const getTranscript = (service: Service) =>
+  request<TranscriptLine[]>(`${servicePath(service)}/transcript`);
+
+/** Where live audio is sent. */
+export const listenAddress = (service: Service, language: Language) =>
+  `ws://${location.host}/api${servicePath(service)}/listen?language=${language}`;

@@ -11,7 +11,12 @@ function Status({ label, value, good }: { label: string; value: string; good: bo
   );
 }
 
-export function StatusBar({ health }: { health: Health | null | undefined }) {
+interface Props {
+  health: Health | null | undefined;
+  listening: boolean;
+}
+
+export function StatusBar({ health, listening }: Props) {
   const checking = health === undefined;
   const database = health?.database;
   return (
@@ -35,7 +40,7 @@ export function StatusBar({ health }: { health: Health | null | undefined }) {
           }
           good={database ? database.connected && database.up_to_date : null}
         />
-        <Status label="Audio" value="Not built yet" good={null} />
+        <Status label="Audio" value={listening ? "Listening" : "Off"} good={listening || null} />
       </dl>
       {health && <span className="text-muted">Version {health.version}</span>}
     </footer>

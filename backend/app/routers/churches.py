@@ -26,6 +26,17 @@ def get_church(church_id: uuid.UUID, session: DbSession) -> Church:
 CurrentChurch = Annotated[Church, Depends(get_church)]
 
 
+def get_service(service_id: uuid.UUID, church: CurrentChurch, session: DbSession) -> Service:
+    """Finds a service only through its own church."""
+    service = session.get(Service, service_id)
+    if service is None or service.church_id != church.id:
+        raise HTTPException(404, "Service not found")
+    return service
+
+
+CurrentService = Annotated[Service, Depends(get_service)]
+
+
 def save(session: Session, record: Church | Service, duplicate_message: str) -> None:
     session.add(record)
     try:

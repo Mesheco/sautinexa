@@ -37,6 +37,18 @@
     @apply rounded-md bg-gold px-4 py-2 font-semibold text-booth hover:brightness-110 disabled:opacity-60;
   }
   .button-quiet {
-    @apply inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-ink hover:bg-raised;
+    @apply inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-ink enabled:hover:bg-raised disabled:opacity-60;
+  }
+  .button-stop {
+    @apply inline-flex items-center gap-1.5 rounded-md bg-alert px-4 py-1.5 font-semibold text-booth hover:brightness-110 disabled:opacity-60;
+  }
+  .level {
+    @apply appearance-none h-2 w-32 overflow-hidden rounded-full border-0 bg-line;
+    &::-webkit-meter-bar {
+      @apply h-2 rounded-full border-0 bg-line;
+    }
+    &::-webkit-meter-optimum-value {
+      @apply bg-ok;
+    }
   }
 }

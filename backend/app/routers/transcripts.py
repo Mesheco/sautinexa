@@ -1,0 +1,158 @@
+"""Live listening over a WebSocket, and the transcripts that it saves."""
+
+import asyncio
+import uuid
+from datetime import timedelta
+from typing import Any
+
+from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
+
+from app.models import AudioSession, Service, TranscriptSegment, utc_now
+from app.routers.churches import CurrentService, DbSession
+from app.schemas import SpeechStatus, TranscriptLine
+from app.speech.engine import Language, SpeechError, Utterance
+from app.speech.listening import Listening
+
+router = APIRouter(prefix="/api", tags=["transcripts"])
+SERVICE = "/churches/{church_id}/services/{service_id}"
+
+# Browsers let any website open a WebSocket to this computer, so check who is asking.
+DASHBOARDS = {"http://127.0.0.1:5173", "http://localhost:5173"}
+
+
+def to_line(segment: TranscriptSegment, audio: AudioSession) -> TranscriptLine:
+    return TranscriptLine(
+        id=segment.id,
+        spoken_at=audio.started_at + timedelta(milliseconds=segment.start_ms),
+        language=audio.language,
+        text=segment.text,
+    )
+
+
+@router.get("/speech")
+def read_speech_status(request: Request) -> SpeechStatus:
+    speech = request.app.state.speech
+    return SpeechStatus(en=speech.installed("en"), sw=speech.installed("sw"))
+
+
+@router.get(f"{SERVICE}/transcript")
+def read_transcript(service: CurrentService, session: DbSession) -> list[TranscriptLine]:
+    query = (
+        select(TranscriptSegment, AudioSession)
+        .join(AudioSession, TranscriptSegment.audio_session_id == AudioSession.id)
+        .where(AudioSession.service_id == service.id)
+        .order_by(AudioSession.started_at, TranscriptSegment.start_ms)
+    )
+    return [to_line(segment, audio) for segment, audio in session.execute(query)]
+
+
+@router.websocket(f"{SERVICE}/listen")
+async def listen(
+    websocket: WebSocket, church_id: uuid.UUID, service_id: uuid.UUID, language: Language
+) -> None:
+    """The dashboard sends 16 kHz, 16-bit audio, then the word "stop".
+
+    SautiNexa answers with JSON messages: ready, status, line, done or error.
+    """
+    if websocket.headers.get("origin") not in DASHBOARDS:
+        await websocket.close(1008)
+        return
+    await websocket.accept()
+    state = websocket.app.state
+
+    if not state.listening_lock.acquire(blocking=False):
+        await refuse(websocket, "SautiNexa is already listening, or finishing the last recording.")
+        return
+    try:
+        await run_in_threadpool(state.speech.load, language)
+        audio = await run_in_threadpool(begin, state, church_id, service_id, language)
+        if audio is None:
+            raise SpeechError("Service not found")
+    except SpeechError as error:
+        state.listening_lock.release()
+        await refuse(websocket, str(error))
+        return
+    except BaseException:
+        state.listening_lock.release()
+        raise
+
+    loop = asyncio.get_running_loop()
+    messages: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+
+    def notify(message: dict[str, Any]) -> None:
+        # Runs in the listening thread. If the page was closed, the words are still saved.
+        if message["type"] in ("done", "error"):
+            try:
+                end(state, audio.id)
+            finally:
+                state.listening_lock.release()
+        if not loop.is_closed():
+            loop.call_soon_threadsafe(messages.put_nowait, message)
+
+    def save(utterance: Utterance, text: str) -> dict[str, Any]:
+        with Session(state.engine) as session:
+            segment = TranscriptSegment(
+                audio_session_id=audio.id,
+                start_ms=utterance.start_ms,
+                end_ms=utterance.end_ms,
+                text=text,
+            )
+            session.add(segment)
+            session.commit()
+            return to_line(segment, audio).model_dump(mode="json")
+
+    listening = Listening(state.speech, language, save, notify)
+    listening.start()
+    sender = asyncio.create_task(send_messages(websocket, messages))
+    try:
+        messages.put_nowait({"type": "ready"})
+        while True:
+            message = await websocket.receive()
+            if message["type"] == "websocket.disconnect" or message.get("text") == "stop":
+                break
+            if data := message.get("bytes"):
+                listening.add(data)
+    finally:
+        listening.finish()
+    await sender
+
+
+def begin(
+    state: Any, church_id: uuid.UUID, service_id: uuid.UUID, language: Language
+) -> AudioSession | None:
+    with Session(state.engine, expire_on_commit=False) as session:
+        service = session.get(Service, service_id)
+        if service is None or service.church_id != church_id:
+            return None
+        audio = AudioSession(
+            service_id=service.id, language=language, model=state.speech.model_name(language)
+        )
+        session.add(audio)
+        session.commit()
+        return audio
+
+
+def end(state: Any, audio_id: uuid.UUID) -> None:
+    with Session(state.engine) as session:
+        session.get_one(AudioSession, audio_id).ended_at = utc_now()
+        session.commit()
+
+
+async def refuse(websocket: WebSocket, reason: str) -> None:
+    await websocket.send_json({"type": "error", "message": reason})
+    await websocket.close()
+
+
+async def send_messages(websocket: WebSocket, messages: asyncio.Queue[dict[str, Any]]) -> None:
+    try:
+        while True:
+            message = await messages.get()
+            await websocket.send_json(message)
+            if message["type"] in ("done", "error"):
+                await websocket.close()
+                return
+    except (WebSocketDisconnect, RuntimeError):
+        return  # the page was closed

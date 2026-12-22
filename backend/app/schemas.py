@@ -38,6 +38,20 @@ class ServiceRead(BaseModel):
     created_at: datetime
 
 
+class TranscriptLine(BaseModel):
+    id: uuid.UUID
+    spoken_at: datetime
+    language: str
+    text: str
+
+
+class SpeechStatus(BaseModel):
+    """Which languages have their models installed."""
+
+    en: bool
+    sw: bool
+
+
 class DatabaseHealth(BaseModel):
     connected: bool
     up_to_date: bool

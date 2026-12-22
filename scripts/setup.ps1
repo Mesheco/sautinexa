@@ -28,5 +28,12 @@ try {
 }
 finally { Pop-Location }
 
+# About 500 MB the first time. If the internet drops, run setup again and it continues.
+Push-Location $Backend
+try {
+    Invoke-Checked "Installing the speech models" { & $projectPython -m app.speech.models }
+}
+finally { Pop-Location }
+
 Write-Host ""
 Write-Host "Setup finished. Start SautiNexa with .\scripts\start.ps1" -ForegroundColor Green

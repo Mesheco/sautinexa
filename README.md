@@ -3,8 +3,56 @@
 SautiNexa will listen to a live sermon, find the Bible references, and let an operator approve
 each verse before it is projected.
 
-This is version 0.1.0, the Phase 1 foundation. You can set up churches and services. It does not
-listen, transcribe, detect scripture or project yet.
+This is version 0.2.0. You can set up churches and services, listen to a microphone or mixer, and
+read and save a live transcript in English or Kiswahili. It does not detect scripture or project yet.
+
+## Update from version 0.1.0
+
+This keeps your churches and services. Do the steps in order, and stop if you see red text.
+
+**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.2.0.zip` to your
+Downloads folder, and do not open or extract it.
+
+**2. Copy your data somewhere safe.** In the VS Code terminal:
+
+```powershell
+Copy-Item C:\Projects\sautinexa\backend\data C:\Projects\sautinexa-data-backup -Recurse
+```
+
+**3. Put the new files over the old ones.** The zip contains no database, so your data stays.
+
+```powershell
+Expand-Archive "$HOME\Downloads\sautinexa-0.2.0.zip" C:\Projects -Force
+```
+
+Both commands show no message when they work.
+
+**4. Install the new parts.** This downloads about 500 MB once. If the internet drops, run it again
+and it continues.
+
+```powershell
+cd C:\Projects\sautinexa
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\setup.ps1
+```
+
+The last line should be `Setup finished.` Just above it, two speech models each transcribe a test
+recording and show how fast your computer is.
+
+**5. Start it** with `.\scripts\start.ps1`. The bottom right corner should say Version 0.2.0.
+
+## Listen to a service
+
+1. Choose the service on the left, then the microphone or mixer, then the language being spoken.
+2. Press **Start listening**. The first time, the browser asks to use the microphone. Choose Allow.
+3. Speak. Words appear after each pause.
+4. Press **Stop**. The last words are written before it ends.
+
+Use Chrome or Edge. Only the words are saved, never the sound. Tell people when a service is being
+transcribed, and get the speaker's agreement.
+
+If the language changes for a long time, press Stop, change the language, and start again. The new
+lines join the same transcript.
 
 ## Set up on Windows 11
 
@@ -35,7 +83,8 @@ You should see five green `OK` lines, for Python, Node.js, npm, Git and PowerShe
 includes the command that installs the missing program. After installing something, close VS Code,
 open it again, and repeat steps 3 and 4.
 
-**5. Install SautiNexa's libraries.** This needs internet and can take a few minutes.
+**5. Install SautiNexa's libraries.** This needs internet, and downloads about 500 MB of speech
+models, so it can take a while. If the internet drops, run it again and it continues.
 
 ```powershell
 .\scripts\setup.ps1
@@ -68,13 +117,15 @@ The last line should be `All checks passed.` Tests use a temporary database, not
 | Folder or file | What it holds |
 | --- | --- |
 | `backend/app/` | The Python backend: settings, database tables, and the API |
+| `backend/app/speech/` | Finds speech in the audio and turns it into text |
+| `backend/models/` | The speech models. Downloaded by setup, and never sent to Git |
 | `backend/migrations/` | The history of changes to the database tables |
 | `backend/tests/` | Backend tests |
 | `backend/data/sautinexa.db` | Your data. Created by setup, and never sent to Git |
 | `frontend/src/` | The React dashboard and its tests |
 | `scripts/` | The PowerShell commands above |
 | `docs/architecture.md` | How the parts fit together, and why |
-| `docs/phase-1-report.md` | What was built and tested in Phase 1 |
+| `docs/phase-1-report.md`, `docs/phase-2-report.md` | What was built and tested in each phase |
 
 With SautiNexa running, http://127.0.0.1:8000/docs lists every backend address and lets you try it.
 That page needs internet, because it loads its design from another website.
