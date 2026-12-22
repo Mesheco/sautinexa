@@ -30,6 +30,9 @@
 }
 
 @layer components {
+  .slide-in {
+    animation: slide-in 0.25s ease-out;
+  }
   .field {
     @apply w-full rounded-md border border-muted/50 bg-booth px-3 py-2 text-ink;
   }
@@ -50,5 +53,17 @@
     &::-webkit-meter-optimum-value {
       @apply bg-ok;
     }
+  }
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide-in {
+    animation: none;
   }
 }

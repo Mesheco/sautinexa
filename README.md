@@ -3,27 +3,27 @@
 SautiNexa will listen to a live sermon, find the Bible references, and let an operator approve
 each verse before it is projected.
 
-This is version 0.4.1. You can set up churches and services, listen to a microphone or mixer, and
+This is version 0.5.0. You can set up churches and services, listen to a microphone or mixer, and
 read and save a live transcript in English and Kiswahili. It finds the Bible passages that the
-speaker names or quotes, and shows their exact text for you to approve. It does not project yet.
+speaker names or quotes, shows their exact text for you to approve, and projects what you choose.
 
 ## Update from an earlier version
 
 This keeps your churches and services. Do the steps in order, and stop if you see red text.
 
-**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.4.1.zip` to your
+**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.5.0.zip` to your
 Downloads folder, and do not open or extract it.
 
 **2. Copy your data somewhere safe.** In the VS Code terminal:
 
 ```powershell
-Copy-Item C:\Projects\sautinexa\backend\data C:\Projects\sautinexa-data-backup-0.4.1 -Recurse
+Copy-Item C:\Projects\sautinexa\backend\data C:\Projects\sautinexa-data-backup-0.5.0 -Recurse
 ```
 
 **3. Put the new files over the old ones.** The zip contains no database, so your data stays.
 
 ```powershell
-Expand-Archive "$HOME\Downloads\sautinexa-0.4.1.zip" C:\Projects -Force
+Expand-Archive "$HOME\Downloads\sautinexa-0.5.0.zip" C:\Projects -Force
 ```
 
 Both commands show no message when they work.
@@ -40,8 +40,8 @@ Set-ExecutionPolicy -Scope Process Bypass
 The last line should be `Setup finished.` Just above it, two speech models each transcribe a test
 recording and show how fast your computer is.
 
-**5. Start it.** This also updates the database. The first start copies the Bibles into it, which
-can take half a minute.
+**5. Start it.** This also updates the database. Coming from a version before 0.4.0, the first start
+copies the Bibles into it, which can take half a minute.
 
 ```powershell
 cd C:\Projects\sautinexa
@@ -49,7 +49,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\start.ps1
 ```
 
-The bottom right corner of the dashboard should say Version 0.4.1.
+The bottom right corner of the dashboard should say Version 0.5.0.
 
 ## Listen to a service
 
@@ -75,8 +75,7 @@ transcribed, and get the speaker's agreement.
 
 Passages appear under **Detected scripture** while you listen, with the newest at the top.
 
-- **Approve** keeps the passage for the projector, which arrives in Phase 5. **Reject** puts it away.
-  Both can be undone.
+- **Approve** keeps the passage, ready for the projector. **Reject** puts it away. Both can be undone.
 - **Check this one**, with a gold border, means that SautiNexa had to guess. Compare it with what
   was said. If it offers other passages after "Or was it", you can press the right one.
 - **Edit** lets you type the right passage.
@@ -87,6 +86,40 @@ Passages appear under **Detected scripture** while you listen, with the newest a
 
 The verses always come from the Bibles in SautiNexa. They are never written by AI. To use a version
 that is not in the list, see `docs/bible-versions.md`.
+
+## Project scripture
+
+You can try all of this without a projector or a microphone.
+
+1. **Connect the projector.** Press the Windows key and `P` together, and choose **Extend**. Your
+   screen keeps the dashboard, and the projector becomes a second screen.
+2. In the **Projector** panel, press **Open projector window**. If the browser asks to manage
+   windows on all your displays, choose Allow, and the window opens on the projector. Otherwise,
+   drag it there.
+3. **Click inside that window** to fill the screen. Press `Esc` to leave.
+4. Press **Project** beside an approved passage. **Approve and project** does both, and appears only
+   when SautiNexa did not have to guess.
+
+| Button | What it does |
+| --- | --- |
+| The two arrows | Go to the slide or verse before or after. Each shows which verse it brings |
+| Hide text | Takes the words away and leaves the background and logo. Show text brings them back |
+| Clear | Empties the screen |
+
+Only you change the screen. Listening, new passages, and choosing another Bible never do. The small
+picture in the panel shows what the congregation sees. While a passage is on screen, its approval
+cannot be undone, so press Clear first.
+
+If you type words instead of a passage in the box at the top, such as `mchungaji wangu`, SautiNexa
+lists the verses that have them.
+
+**Slide design and OBS**, at the bottom of the panel, changes the theme, font and text size, and adds
+your logo or a background picture. Each church has its own design. Use only pictures that you have
+the right to show.
+
+**For a live stream**, open OBS and choose Sources > + > Browser. Paste the address from the panel,
+and set the width to 1920 and the height to 1080. The verse appears over your video. OBS must be on
+the same computer.
 
 ## Set up on Windows 11
 
@@ -153,6 +186,7 @@ The last line should be `All checks passed.` Tests use a temporary database, not
 | `backend/app/` | The Python backend: settings, database tables, and the API |
 | `backend/app/speech/` | Finds speech in the audio and turns it into text |
 | `backend/app/scripture/` | Finds references and quotations, and checks that they exist |
+| `backend/app/presentation/` | Divides passages into slides, and keeps what is on the screen |
 | `backend/app/scripture/bibles/` | The Bible texts, and `bibles.json` with their licences |
 | `backend/models/` | The speech models. Downloaded by setup, and never sent to Git |
 | `backend/tools/` | Rebuilds the language table and the Bible files. You do not need it |
@@ -163,7 +197,7 @@ The last line should be `All checks passed.` Tests use a temporary database, not
 | `scripts/` | The PowerShell commands above |
 | `docs/architecture.md` | How the parts fit together, and why |
 | `docs/bible-versions.md` | Which Bibles are included, and how to get permission for others |
-| `docs/phase-1-report.md` to `docs/phase-4-report.md` | What was built and tested in each phase |
+| `docs/phase-1-report.md` to `docs/phase-5-report.md` | What was built and tested in each phase |
 
 With SautiNexa running, http://127.0.0.1:8000/docs lists every backend address and lets you try it.
 That page needs internet, because it loads its design from another website.

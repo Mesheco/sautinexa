@@ -1,10 +1,21 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { ProjectorPage } from "./ProjectorPage";
 import "./index.css";
+
+const address = new URL(window.location.href);
+const projector = address.pathname === "/projector";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    {projector ? (
+      <ProjectorPage
+        churchId={address.searchParams.get("church") ?? ""}
+        obs={address.searchParams.get("view") === "obs"}
+      />
+    ) : (
+      <App />
+    )}
   </StrictMode>,
 );

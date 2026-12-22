@@ -13,6 +13,12 @@ Microphone -> browser (16 kHz) -> live connection -> find speech -> speech model
                                             words appear in the dashboard
 ```
 
+And so does the projector:
+
+```text
+Operator presses a button -> backend checks it -> live connection -> projector window, OBS, preview
+```
+
 The dashboard is what the operator sees. It asks the backend for everything, and only the backend
 touches the database. Both run on your own computer, so nothing needs the internet after setup.
 
@@ -41,6 +47,12 @@ touches the database. Both run on your own computer, so nothing needs the intern
 | Every reference is checked against the Bibles before it is shown | A chapter or verse that does not exist is never offered. |
 | Quotations are found by comparing words with real Bible text | It works offline and takes a few thousandths of a second for each line. |
 | Bible text is in the database, loaded from files | Another licensed Bible is one more file and one entry in `bibles.json`. |
+| Only the operator's buttons can change the slide | The code that listens has no way to reach the code that holds the slide. A test listens to new scripture and checks that the slide stays. |
+| A slide keeps its own copy of the verses | Changing the Bible, or anything else, does not change what people are reading. |
+| Long passages are divided by letters, and the projector shrinks text that still does not fit | Every page shows the same slide, and no words are ever cut off. |
+| The projector keeps its last slide if the connection drops | People should not see an error. After a restart of SautiNexa the screen starts empty, so last week's verse cannot appear. |
+| The projector is a browser window, and OBS opens the same page | No extra program is needed. It can move into the Tauri desktop app later. |
+| Pictures are kept in the database, and SVG is refused | A backup includes them. An SVG file can contain code. |
 | Approving sends back what was on the screen | If a passage changed while the operator was reading, it is not approved. |
 
 ## Tables
@@ -50,7 +62,9 @@ Phase 1 added `churches`, and `services`, where each service belongs to one chur
 of text. A session records which model wrote its text, so models can be compared later. Phase 3
 added the language of each line, and how certain it is. Phase 4 added `bible_translations`,
 `bible_verses`, and `scripture_detections`, which keeps each passage, what was heard, what SautiNexa
-first understood, and the operator's decision. Each church also has its chosen Bibles. The other tables in the product brief will be added in the phase that first uses them, so that each is
+first understood, and the operator's decision. Each church also has its chosen Bibles.
+Phase 5 added `church_styles` and `church_images` for the design of the slides, and
+`projected_slides`, which keeps each passage that was shown, and when. The other tables in the product brief will be added in the phase that first uses them, so that each is
 designed around working features.
 
 Each service is read through its church, and a test checks that one church's list never shows

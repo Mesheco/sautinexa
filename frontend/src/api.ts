@@ -68,15 +68,65 @@ export interface Detection {
   status: Decision;
 }
 
+/** How a church's slides look. */
+export interface Style {
+  theme: Theme;
+  font: Font;
+  text_size: TextSize;
+  /** These change with the picture. Null means that there is none. */
+  logo: string | null;
+  background: string | null;
+}
+
+export type Theme = "night" | "blue" | "green" | "wine" | "paper" | "picture";
+export type Font = "clean" | "classic" | "round";
+export type TextSize = "medium" | "large" | "extra";
+export type ImageKind = "logo" | "background";
+
+/** What the projector shows. The backend sends it to every open page after each change. */
+export interface ScreenState {
+  version: number;
+  slide: {
+    service_id: string;
+    /** Null after moving on to a verse beside the approved passage. */
+    detection_id: string | null;
+    label: string;
+    language: Language;
+    translation: string;
+    translation_name: string;
+    pieces: { verse: number; text: string }[];
+    page: number;
+    pages: number;
+    /** What the Previous and Next buttons would bring. */
+    previous: string | null;
+    next: string | null;
+  } | null;
+  hidden: boolean;
+  style: Style;
+  /** How many projector windows and OBS sources are open. */
+  projectors: number;
+  obs: number;
+}
+
+export type ScreenAction = "next" | "previous" | "hide" | "show" | "clear";
+
+export interface SearchResult {
+  label: string;
+  language: Language;
+  translation: string;
+  text: string;
+}
+
 async function request<T>(
   path: string,
   body?: unknown,
   method = body ? "POST" : "GET",
 ): Promise<T> {
+  const file = body instanceof Blob;
   const response = await fetch(`/api${path}`, {
     method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
+    headers: body && !file ? { "Content-Type": "application/json" } : undefined,
+    body: file ? body : body ? JSON.stringify(body) : undefined,
   }).catch(() => null);
 
   if (response?.status === 204) return undefined as T; // done, with nothing to send back
@@ -134,8 +184,11 @@ export const chooseBible = (churchId: string, language: Language, code: string) 
 export const getDetections = (service: Service) =>
   request<Detection[]>(`${servicePath(service)}/scripture`);
 
-export const addPassage = (service: Service, passage: string) =>
-  request<Detection>(`${servicePath(service)}/scripture`, { passage });
+export const addPassage = (service: Service, passage: string, language?: Language) =>
+  request<Detection>(`${servicePath(service)}/scripture`, { passage, language });
+
+export const searchBibles = (churchId: string, words: string) =>
+  request<SearchResult[]>(`/churches/${churchId}/search?words=${encodeURIComponent(words)}`);
 
 export const correctPassage = (service: Service, detection: Detection, passage: string) =>
   request<Detection>(`${servicePath(service)}/scripture/${detection.id}`, { passage }, "PATCH");
@@ -151,3 +204,39 @@ export const decide = (service: Service, detection: Detection, status: Decision)
 /** Where live audio is sent. */
 export const listenAddress = (service: Service, language: Listen) =>
   `ws://${location.host}/api${servicePath(service)}/listen?language=${language}`;
+
+const screenPath = (churchId: string) => `/churches/${churchId}/screen`;
+
+/** Puts an approved passage on the projector. */
+export const project = (service: Service, detection: Detection) =>
+  request<void>(
+    `${servicePath(service)}/scripture/${detection.id}/projection`,
+    undefined,
+    "PUT",
+  );
+
+/** The version says which slide the operator was looking at when they pressed the button. */
+export const changeScreen = (churchId: string, action: ScreenAction, version: number) =>
+  request<void>(screenPath(churchId), { action, version }, "PATCH");
+
+export const changeStyle = (
+  churchId: string,
+  style: Partial<Pick<Style, "theme" | "font" | "text_size">>,
+) => request<void>(`${screenPath(churchId)}/style`, style, "PATCH");
+
+export const saveImage = (churchId: string, kind: ImageKind, file: File) =>
+  request<void>(`${screenPath(churchId)}/images/${kind}`, file, "PUT");
+
+export const deleteImage = (churchId: string, kind: ImageKind) =>
+  request<void>(`${screenPath(churchId)}/images/${kind}`, undefined, "DELETE");
+
+export const imageAddress = (churchId: string, kind: ImageKind, version: string) =>
+  `/api${screenPath(churchId)}/images/${kind}?v=${version}`;
+
+/** Where a page follows the screen. */
+export const screenAddress = (churchId: string, view: "operator" | "projector" | "obs") =>
+  `ws://${location.host}/api${screenPath(churchId)}/live?view=${view}`;
+
+/** The page for the projector window, or for OBS. */
+export const projectorAddress = (churchId: string, view: "projector" | "obs") =>
+  `${location.origin}/projector?church=${churchId}${view === "obs" ? "&view=obs" : ""}`;

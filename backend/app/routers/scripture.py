@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -23,9 +23,10 @@ from app.schemas import (
     DetectionCreate,
     DetectionRead,
     DetectionUpdate,
+    SearchResult,
     VerseRead,
 )
-from app.scripture.bible import bible_for, passage
+from app.scripture.bible import bible_for, passage, search
 from app.scripture.finder import Found
 from app.scripture.parser import Place, Reference, find_references
 from app.speech.language import evidence
@@ -186,6 +187,28 @@ def choose_bibles(data: BibleChoice, church: CurrentChurch, session: DbSession) 
     return church
 
 
+@router.get("/churches/{church_id}/search")
+def search_bibles(
+    words: Annotated[str, Query(min_length=1, max_length=80)],
+    church: CurrentChurch,
+    session: DbSession,
+) -> list[SearchResult]:
+    """Finds verses with all of these words, in the Bibles that this church uses."""
+    results = []
+    for language in ("en", "sw"):
+        translation = bible_for(session, church, language)
+        if translation is None:
+            continue
+        for verse in search(session, translation, words):
+            label = Reference(verse.book, verse.chapter, verse.verse).label(language)
+            results.append(
+                SearchResult(
+                    label=label, language=language, translation=translation, text=verse.text
+                )
+            )
+    return results
+
+
 @router.get(f"{SERVICE}/scripture")
 def list_detections(service: CurrentService, session: DbSession) -> list[DetectionRead]:
     query = (
@@ -206,7 +229,9 @@ def add_detection(
 ) -> DetectionRead:
     """Adds a passage that the operator typed. It waits for approval like any other."""
     reference = understand(request, data.passage)
-    language = "sw" if sum(evidence(word) for word in data.passage.split()) > 0 else "en"
+    language = data.language
+    if language is None:
+        language = "sw" if sum(evidence(word) for word in data.passage.split()) > 0 else "en"
     translation = bible_for(session, church, language) or bible_for(session, church, "en")
     detection = ScriptureDetection(
         service_id=service.id,
@@ -231,6 +256,7 @@ def add_detection(
 def update_detection(
     data: DetectionUpdate,
     request: Request,
+    church: CurrentChurch,
     detection: Annotated[ScriptureDetection, Depends(get_detection)],
     session: DbSession,
 ) -> DetectionRead:
@@ -240,6 +266,8 @@ def update_detection(
         put_reference(detection, understand(request, data.passage))
         detection.certain, detection.note, detection.alternatives = True, "", []
     if data.status is not None:
+        if request.app.state.stages.of(church.id).is_showing(detection.id):
+            raise HTTPException(409, "This passage is on the projector. Clear the screen first.")
         shown = to_read(session, detection)
         if data.status == "approved":
             if data.seen != f"{shown.label} {shown.translation}":

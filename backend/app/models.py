@@ -9,6 +9,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    LargeBinary,
     MetaData,
     String,
     Text,
@@ -207,3 +208,66 @@ class ScriptureDetection(Base):
     status: Mapped[str] = mapped_column(String(16), default="pending")
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
     decided_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
+class ChurchStyle(Base):
+    """How a church's slides look. A church without a row has the usual look."""
+
+    __tablename__ = "church_styles"
+    __table_args__ = (
+        CheckConstraint(
+            "theme IN ('night', 'blue', 'green', 'wine', 'paper', 'picture')", name="theme_known"
+        ),
+        CheckConstraint("font IN ('clean', 'classic', 'round')", name="font_known"),
+        CheckConstraint("text_size IN ('medium', 'large', 'extra')", name="text_size_known"),
+    )
+
+    church_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("churches.id", ondelete="CASCADE"), primary_key=True
+    )
+    theme: Mapped[str] = mapped_column(String(16))
+    font: Mapped[str] = mapped_column(String(16))
+    text_size: Mapped[str] = mapped_column(String(16))
+
+
+class ChurchImage(Base):
+    """A church's logo or background picture. Kept here, so a backup includes it."""
+
+    __tablename__ = "church_images"
+    __table_args__ = (CheckConstraint("kind IN ('logo', 'background')", name="kind_known"),)
+
+    church_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("churches.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(String(16), primary_key=True)
+    media_type: Mapped[str] = mapped_column(String(32))
+    version: Mapped[str] = mapped_column(String(16))  # changes with the picture
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class ProjectedSlide(Base):
+    """A passage that the congregation saw, and when."""
+
+    __tablename__ = "projected_slides"
+    __table_args__ = (
+        CheckConstraint("book BETWEEN 1 AND 66 AND chapter > 0", name="passage_known"),
+        CheckConstraint("first_verse > 0", name="first_verse_above_zero"),
+        CheckConstraint("last_verse > first_verse", name="verses_in_order"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    service_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("services.id", ondelete="RESTRICT"), index=True
+    )
+    # Empty when the operator moved on to a verse beside the approved passage.
+    detection_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("scripture_detections.id", ondelete="SET NULL"), index=True
+    )
+    translation: Mapped[str] = mapped_column(ForeignKey("bible_translations.code"))
+    book: Mapped[int]
+    chapter: Mapped[int]
+    first_verse: Mapped[int]
+    last_verse: Mapped[int | None]  # empty means a single verse
+    shown_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    # When it was hidden, cleared or replaced. Stays empty if SautiNexa was closed while showing it.
+    ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime)

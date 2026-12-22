@@ -11,7 +11,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.config import APP_VERSION, Settings
 from app.database import build_engine
-from app.routers import churches, health, scripture, transcripts
+from app.presentation.stage import Stages
+from app.routers import churches, health, screen, scripture, transcripts
 from app.scripture.bible import LibraryShelf, load_bibles
 from app.speech.engine import SpeechEngine
 
@@ -35,6 +36,7 @@ def create_app(settings: Settings | None = None, speech: SpeechEngine | None = N
     app = FastAPI(title="SautiNexa", version=APP_VERSION, lifespan=lifespan)
     app.state.engine = engine
     app.state.library = LibraryShelf(engine)
+    app.state.stages = Stages(engine)
     app.state.speech = speech or SpeechEngine(settings)
     # Held while listening, because one computer follows one microphone at a time.
     app.state.listening_lock = threading.Lock()
@@ -44,6 +46,7 @@ def create_app(settings: Settings | None = None, speech: SpeechEngine | None = N
     app.include_router(churches.router)
     app.include_router(transcripts.router)
     app.include_router(scripture.router)
+    app.include_router(screen.router)
     return app
 
 

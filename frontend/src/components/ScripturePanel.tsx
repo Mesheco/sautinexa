@@ -12,6 +12,10 @@ import {
   getDetections,
   type Language,
   listBibles,
+  project,
+  type ScreenState,
+  searchBibles,
+  type SearchResult,
   type Service,
 } from "../api";
 import type { Listening } from "../useListening";
@@ -24,16 +28,26 @@ interface Props {
   church: Church;
   service: Service;
   listening: Listening;
+  /** What is on the projector now. */
+  screen: ScreenState | null;
   /** Changes when a transcript line was deleted, because its scripture may be gone too. */
   reload: number;
   onChurchChange: (church: Church) => void;
 }
 
-export function ScripturePanel({ church, service, listening, reload, onChurchChange }: Props) {
+export function ScripturePanel({
+  church,
+  service,
+  listening,
+  screen,
+  reload,
+  onChurchChange,
+}: Props) {
   const [detections, setDetections] = useState<Detection[] | null>(null);
   const [bibles, setBibles] = useState<Bible[] | null>(null);
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
   const [showRejected, setShowRejected] = useState(false);
 
   // The backend has the full list. Load it again whenever something new was heard or deleted.
@@ -59,10 +73,29 @@ export function ScripturePanel({ church, service, listening, reload, onChurchCha
   async function add(event: FormEvent) {
     event.preventDefault();
     setProblem("");
+    setResults([]);
     try {
-      const added = await addPassage(service, typed);
-      setDetections((earlier) => [...(earlier ?? []), added]);
-      setTyped("");
+      await addToList(typed);
+    } catch (error) {
+      // It was not a passage, so look for these words in the Bibles.
+      const found = await searchBibles(church.id, typed).catch(() => []);
+      setResults(found);
+      if (!found.length) setProblem((error as Error).message);
+    }
+  }
+
+  async function addToList(passage: string, language?: Language) {
+    const added = await addPassage(service, passage, language);
+    setDetections((earlier) => [...(earlier ?? []), added]);
+    setTyped("");
+    setResults([]);
+  }
+
+  async function show(detection: Detection) {
+    setProblem("");
+    try {
+      if (detection.status === "pending") await change(detection, "approved");
+      await project(service, detection);
     } catch (error) {
       setProblem((error as Error).message);
     }
@@ -98,7 +131,11 @@ export function ScripturePanel({ church, service, listening, reload, onChurchCha
     <ScriptureCard
       key={detection.id}
       detection={detection}
+      onScreen={
+        screen?.slide?.detection_id !== detection.id ? null : screen.hidden ? "Hidden" : "On screen"
+      }
       onDecide={(status) => change(detection, status)}
+      onProject={() => show(detection)}
       onCorrect={async (passage) => replace(await correctPassage(service, detection, passage))}
     />
   );
@@ -110,7 +147,7 @@ export function ScripturePanel({ church, service, listening, reload, onChurchCha
           <input
             aria-label="Add a passage"
             className="field py-1.5"
-            placeholder="Type a passage, such as Yohana 3:16"
+            placeholder="Passage or words, such as Yohana 3:16"
             maxLength={80}
             required
             value={typed}
@@ -120,6 +157,39 @@ export function ScripturePanel({ church, service, listening, reload, onChurchCha
             <Plus size={15} aria-hidden /> Add
           </button>
         </form>
+        {results.length > 0 && (
+          <div>
+            <div className="mb-1 flex items-center justify-between">
+              <h3 className="text-xs text-muted">Verses with these words</h3>
+              <button
+                className="text-xs text-muted underline underline-offset-2"
+                onClick={() => setResults([])}
+              >
+                Close
+              </button>
+            </div>
+            <ul aria-label="Search results" className="max-h-56 space-y-1 overflow-y-auto">
+              {results.map((result) => (
+                <li key={`${result.translation} ${result.label}`}>
+                  <button
+                    className="w-full rounded-md px-2 py-1.5 text-left hover:bg-raised"
+                    onClick={() =>
+                      addToList(result.label, result.language).catch((error: Error) =>
+                        setProblem(error.message),
+                      )
+                    }
+                  >
+                    <strong className="font-semibold">{result.label}</strong>{" "}
+                    <span className="text-muted">{result.translation}</span>
+                    <span lang={result.language} className="line-clamp-2 text-muted">
+                      {result.text}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {bibles && bibles.length > 0 && (
           <div className="flex flex-wrap gap-3">
             {(["en", "sw"] as const).map((language) => {

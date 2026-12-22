@@ -1,4 +1,4 @@
-import { Check, Pencil, Undo2, X } from "lucide-react";
+import { Check, MonitorUp, Pencil, Undo2, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import type { Decision, Detection } from "../api";
 
@@ -6,12 +6,16 @@ const FOUND_BY = { reference: "Heard", quotation: "Quoted", operator: "Typed" };
 
 interface Props {
   detection: Detection;
+  /** Where this passage is on the projector, or null when it is not there. */
+  onScreen: "On screen" | "Hidden" | null;
   onDecide: (status: Decision) => Promise<void>;
+  /** Approves the passage if it is still waiting, then projects it. */
+  onProject: () => Promise<void>;
   onCorrect: (passage: string) => Promise<void>;
 }
 
 /** One passage, with its exact text. A decision can always be undone. */
-export function ScriptureCard({ detection, onDecide, onCorrect }: Props) {
+export function ScriptureCard({ detection, onScreen, onDecide, onProject, onCorrect }: Props) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -45,14 +49,34 @@ export function ScriptureCard({ detection, onDecide, onCorrect }: Props) {
           <p className="truncate text-muted">{verses.map((v) => v.text).join(" ")}</p>
           {problem && <p role="alert" className="text-alert">{problem}</p>}
         </div>
-        <button
-          className="button-quiet shrink-0 py-1"
-          aria-label={`Undo ${label}`}
-          disabled={busy}
-          onClick={() => run(() => onDecide("pending"))}
-        >
-          <Undo2 size={14} aria-hidden /> Undo
-        </button>
+        {onScreen ? (
+          <span
+            className={`shrink-0 py-1 font-semibold ${onScreen === "Hidden" ? "text-gold" : "text-ok"}`}
+          >
+            {onScreen}
+          </span>
+        ) : (
+          <>
+            {status === "approved" && (
+              <button
+                className="button-primary inline-flex shrink-0 items-center gap-1.5 px-3 py-1"
+                aria-label={`Project ${label}`}
+                disabled={busy}
+                onClick={() => run(onProject)}
+              >
+                <MonitorUp size={14} aria-hidden /> Project
+              </button>
+            )}
+            <button
+              className="button-quiet shrink-0 py-1"
+              aria-label={`Undo ${label}`}
+              disabled={busy}
+              onClick={() => run(() => onDecide("pending"))}
+            >
+              <Undo2 size={14} aria-hidden /> Undo
+            </button>
+          </>
+        )}
       </li>
     );
 
@@ -129,6 +153,16 @@ export function ScriptureCard({ detection, onDecide, onCorrect }: Props) {
           >
             <Check size={16} aria-hidden /> Approve
           </button>
+          {/* One press is enough only when SautiNexa did not have to guess. */}
+          {certain && (
+            <button
+              className="button-quiet"
+              disabled={busy || verses.length === 0}
+              onClick={() => run(onProject)}
+            >
+              <MonitorUp size={15} aria-hidden /> Approve and project
+            </button>
+          )}
           <button className="button-quiet" disabled={busy} onClick={() => setEditing(true)}>
             <Pencil size={14} aria-hidden /> Edit
           </button>

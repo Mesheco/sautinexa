@@ -2,8 +2,9 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App from "./App";
-import type { Bible, Church, Detection, Service, TranscriptLine } from "./api";
+import type { Bible, Church, Detection, ScreenState, SearchResult, Service, TranscriptLine } from "./api";
 import { openMicrophone } from "./microphone";
+import { ProjectorPage } from "./ProjectorPage";
 
 vi.mock("./microphone", async (original) => ({
   ...(await original<typeof import("./microphone")>()),
@@ -21,6 +22,8 @@ let bibles: Bible[];
 let detections: Detection[];
 let modelsInstalled: boolean;
 let deleteWorks: boolean;
+let searchResults: SearchResult[];
+let screenCalls: { url: string; method?: string; data: unknown }[];
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -44,6 +47,11 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
     churches = churches.map((c) => ({ ...c, ...data }));
     detections = detections.map((d) => ({ ...d, translation: data.english_bible }));
     return reply(churches[0]);
+  }
+  if (url.includes("/search")) return reply(searchResults);
+  if (url.includes("/screen") || url.endsWith("/projection")) {
+    screenCalls.push({ url, method: options?.method, data });
+    return new Response(null, { status: 204 });
   }
   if (url.includes("/scripture")) return scripture(url, options?.method, data);
   if (options?.method === "DELETE") {
@@ -113,14 +121,19 @@ const bible = (code: string, name: string): Bible => ({
 
 /** Stands in for the live connection. Tests decide what the backend says. */
 class FakeSocket {
+  static readonly CONNECTING = 0;
   static readonly OPEN = 1;
+  /** The newest connection for live audio. */
   static latest: FakeSocket;
+  /** The newest connection that follows the projector. */
+  static screen: FakeSocket;
   readyState = 1;
   sent: unknown[] = [];
   onmessage?: (event: { data: string }) => void;
   onclose?: () => void;
   constructor(readonly url: string) {
-    FakeSocket.latest = this;
+    if (url.includes("/screen/live")) FakeSocket.screen = this;
+    else FakeSocket.latest = this;
   }
   send(data: unknown) {
     this.sent.push(data);
@@ -151,6 +164,8 @@ beforeEach(() => {
   detections = [];
   modelsInstalled = true;
   deleteWorks = true;
+  searchResults = [];
+  screenCalls = [];
   closeMicrophone.mockClear();
   vi.mocked(openMicrophone).mockImplementation(async (_deviceId, events) => {
     microphone = events;
@@ -190,7 +205,7 @@ test("a new user can set up a church and a service", async () => {
   await user.click(screen.getByRole("button", { name: "Save service" }));
 
   expect(await screen.findByRole("heading", { name: "Ibada ya kwanza" })).toBeTruthy();
-  expect(screen.getByText(/Nothing on screen/)).toBeTruthy();
+  expect(screen.getByText(/Connecting to the projector/)).toBeTruthy();
   expect(churches[0].location).toBeNull();
 });
 
@@ -517,4 +532,142 @@ test("a missing Bible is explained", async () => {
   bibles = [];
   await openService();
   expect((await screen.findByRole("alert")).textContent).toContain("No Bible is installed");
+});
+
+const emptyScreen: ScreenState = {
+  version: 1,
+  slide: null,
+  hidden: false,
+  style: { theme: "night", font: "clean", text_size: "large", logo: null, background: null },
+  projectors: 0,
+  obs: 0,
+};
+
+const romansOnScreen: ScreenState = {
+  ...emptyScreen,
+  version: 7,
+  slide: {
+    service_id: "s1",
+    detection_id: "d1",
+    label: "Romans 8:28",
+    language: "en",
+    translation: "KJV",
+    translation_name: "King James Version",
+    pieces: [{ verse: 28, text: "And we know that all things work together for good" }],
+    page: 1,
+    pages: 2,
+    previous: "Romans 8:27",
+    next: "Romans 8:28",
+  },
+};
+
+test("an approved passage is projected, and is marked while it is on screen", async () => {
+  detections = [{ ...romans, status: "approved" }];
+  const user = await openService();
+  FakeSocket.screen.says(emptyScreen);
+  expect(screen.getByText(/Nothing on screen/)).toBeTruthy();
+  await user.click(await screen.findByRole("button", { name: "Project Romans 8:28" }));
+  expect(screenCalls).toEqual([
+    { url: "/api/churches/c1/services/s1/scripture/d1/projection", method: "PUT", data: null },
+  ]);
+
+  FakeSocket.screen.says(romansOnScreen);
+  expect(screen.getByRole("list", { name: "Approved" }).textContent).toContain("On screen");
+  expect(screen.queryByRole("button", { name: "Undo Romans 8:28" })).toBeNull();
+});
+
+test("a guessed passage must be approved before it can be projected", async () => {
+  detections = [romans];
+  const user = await openService();
+  await screen.findByRole("button", { name: "Approve" });
+  expect(screen.queryByRole("button", { name: /project$/i })).toBeNull();
+  await user.click(button("Approve"));
+  expect(await screen.findByRole("button", { name: "Project Romans 8:28" })).toBeTruthy();
+  expect(screenCalls).toEqual([]);
+});
+
+test("a certain passage can be approved and projected with one press", async () => {
+  detections = [{ ...romans, certain: true }];
+  const user = await openService();
+  await user.click(await screen.findByRole("button", { name: "Approve and project" }));
+  await vi.waitFor(() => expect(screenCalls).toHaveLength(1));
+  expect(detections[0].status).toBe("approved");
+});
+
+test("a passage that changed is not projected with one press", async () => {
+  detections = [{ ...romans, certain: true }];
+  const user = await openService();
+  await screen.findByRole("heading", { name: "Romans 8:28" });
+  detections = [{ ...romans, certain: true, label: "Romans 8:28-29" }];
+  await user.click(button("Approve and project"));
+  expect(await screen.findByText("This passage has just changed.")).toBeTruthy();
+  expect(screenCalls).toEqual([]);
+});
+
+test("the slide buttons say what they do to the slide that the operator sees", async () => {
+  const user = await openService();
+  FakeSocket.screen.says(romansOnScreen);
+  for (const name of ["Next slide", "Previous slide", "Hide text", "Clear"])
+    await user.click(button(name));
+  expect(screenCalls.map((call) => call.data)).toEqual([
+    { action: "next", version: 7 },
+    { action: "previous", version: 7 },
+    { action: "hide", version: 7 },
+    { action: "clear", version: 7 },
+  ]);
+  FakeSocket.screen.says({ ...romansOnScreen, hidden: true });
+  expect(button("Show text")).toBeTruthy();
+  FakeSocket.screen.closes();
+  expect(screen.getByRole("alert").textContent).toContain("connection to the projector was lost");
+  expect(button("Next slide").disabled).toBe(true);
+});
+
+test("the look of the slides can be changed", async () => {
+  const user = await openService();
+  FakeSocket.screen.says(emptyScreen);
+  await user.selectOptions(screen.getByLabelText("Theme"), "blue");
+  await user.selectOptions(screen.getByLabelText("Text size"), "extra");
+  expect(screenCalls.map((call) => call.data)).toEqual([{ theme: "blue" }, { text_size: "extra" }]);
+  const picture = screen.getByRole<HTMLOptionElement>("option", { name: "My picture" });
+  expect(picture.disabled).toBe(true); // there is no picture yet
+});
+
+test("a blocked projector window is explained", async () => {
+  const user = await openService();
+  FakeSocket.screen.says(emptyScreen);
+  vi.stubGlobal("open", () => null);
+  await user.click(button("Open projector window"));
+  expect(screen.getByRole("alert").textContent).toContain("Allow pop-ups");
+});
+
+test("words that are not a passage are looked up in the Bibles", async () => {
+  searchResults = [
+    { label: "John 3:16", language: "en", translation: "KJV", text: "For God so loved the world" },
+  ];
+  const user = await openService();
+  await user.type(screen.getByLabelText("Add a passage"), "so loved");
+  await user.click(button("Add"));
+  await user.click(await screen.findByRole("button", { name: /For God so loved/ }));
+  await vi.waitFor(() => expect(waiting()).toEqual(["John 3:16"]));
+  expect(screen.queryByRole("list", { name: "Search results" })).toBeNull();
+});
+
+test("the projector keeps the last slide when the connection drops", async () => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  const { container } = render(<ProjectorPage churchId="c1" obs={false} />);
+  expect(FakeSocket.screen.url).toContain("/api/churches/c1/screen/live?view=projector");
+  FakeSocket.screen.says(romansOnScreen);
+  FakeSocket.screen.closes();
+  expect(container.textContent).toContain("all things work together for good");
+  expect(container.textContent).toContain("King James Version");
+  expect(screen.queryByRole("button")).toBeNull(); // nothing for the congregation to see
+
+  const first = FakeSocket.screen;
+  await vi.waitFor(() => expect(FakeSocket.screen).not.toBe(first), 2000);
+  FakeSocket.screen.says({ ...romansOnScreen, hidden: true });
+  expect(container.textContent).not.toContain("all things");
 });

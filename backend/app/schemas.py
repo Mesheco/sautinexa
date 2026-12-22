@@ -90,6 +90,15 @@ PassageText = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 
 class DetectionCreate(BaseModel):
     passage: PassageText
+    # Set when the passage was chosen from search results. Otherwise it is found from the words.
+    language: Literal["en", "sw"] | None = None
+
+
+class SearchResult(BaseModel):
+    label: str
+    language: str
+    translation: str
+    text: str
 
 
 class DetectionUpdate(BaseModel):
@@ -99,6 +108,20 @@ class DetectionUpdate(BaseModel):
     status: Literal["pending", "approved", "rejected"] | None = None
     # The label and Bible on the operator's screen, so that nothing unseen can be approved.
     seen: str | None = None
+
+
+class ScreenChange(BaseModel):
+    action: Literal["next", "previous", "hide", "show", "clear"]
+    # The version on the operator's screen, so that two quick presses cannot skip a slide unseen.
+    version: int
+
+
+class StyleChange(BaseModel):
+    """How slides look. Leave one out to keep it as it is."""
+
+    theme: Literal["night", "blue", "green", "wine", "paper", "picture"] | None = None
+    font: Literal["clean", "classic", "round"] | None = None
+    text_size: Literal["medium", "large", "extra"] | None = None
 
 
 class SpeechStatus(BaseModel):

@@ -7,6 +7,7 @@ licence. Nothing here can write or change a verse.
 import hashlib
 import json
 import logging
+import re
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -73,6 +74,25 @@ def passage(session: Session, translation: str, reference: Reference) -> list[Bi
             BibleVerse.verse.between(reference.first, reference.last or reference.first)
         )
     return list(session.scalars(query.order_by(BibleVerse.verse)))
+
+
+def search(session: Session, translation: str, words: str, limit: int = 20) -> list[BibleVerse]:
+    """Verses that contain all the words, those with the exact phrase first."""
+    wanted = re.findall(r"[^\W_]+", words.lower())
+    if not any(len(word) > 2 for word in wanted):
+        return []  # "a" or "na" alone would match half the Bible
+    query = select(BibleVerse).where(BibleVerse.translation == translation)
+    for word in wanted:
+        query = query.where(BibleVerse.text.icontains(word, autoescape=True))
+    query = query.order_by(BibleVerse.book, BibleVerse.chapter, BibleVerse.verse)
+    found = []
+    for verse in session.scalars(query):
+        # The database also finds "art" inside "heart", so compare whole beginnings of words.
+        text = " " + " ".join(re.findall(r"[^\W_]+", verse.text.lower()))
+        if all(f" {word}" in text for word in wanted):
+            found.append((f" {' '.join(wanted)}" not in text, verse))
+    found.sort(key=lambda pair: pair[0])
+    return [verse for _, verse in found[:limit]]
 
 
 def bible_for(session: Session, church: Church, language: str) -> str | None:

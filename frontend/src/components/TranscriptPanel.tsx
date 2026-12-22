@@ -199,7 +199,7 @@ export function TranscriptPanel({ service, listening, onDeleted }: Props) {
           onScroll={({ currentTarget: box }) => {
             following.current = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
           }}
-          className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 max-lg:max-h-[60dvh]"
+          className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 max-xl:max-h-[60dvh]"
         >
           {lines.map((line) => (
             <TranscriptRow key={line.id} line={line} onDelete={remove} />
