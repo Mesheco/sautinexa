@@ -9,7 +9,9 @@ from app.config import Settings
 from app.database import build_engine
 from app.main import create_app
 from app.models import BibleTranslation, BibleVerse
+from app.scripture.bible import Library
 from app.scripture.finder import ScriptureFinder
+from app.scripture.parser import Reference
 from app.scripture.quotes import QuoteFinder, Verse, split_words
 from app.speech.engine import Heard, Line
 from tests.fakes import SPEECH, listen, read_until_closed
@@ -256,3 +258,14 @@ def test_quotations_survive_misheard_words_but_ordinary_talk_is_ignored():
         "mshahara dhambi mauti karama",  # too few words, however unusual they are
     ):
         assert finder.find(split_words(talk)) is None
+
+
+def test_a_quotation_is_found_straight_after_ordinary_talk():
+    verses = []
+    for line in (Settings().bibles_dir / "kjv.tsv").read_text(encoding="utf-8").splitlines():
+        book, chapter, verse, text = line.split("\t")
+        verses.append((Verse(int(book), int(chapter), int(verse)), text))
+    finder = ScriptureFinder(Library({}, {"en": QuoteFinder(verses)}))
+    assert finder.find("We thank God for our visitors this morning.", "en") == []
+    found = finder.find("The Lord is my shepherd, I shall not want.", "en")
+    assert [one.reference for one in found] == [Reference(19, 23, 1)]

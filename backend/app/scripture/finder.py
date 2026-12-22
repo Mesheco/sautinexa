@@ -1,6 +1,6 @@
 """Follows a sermon line by line, and reports the scripture in it."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from app.scripture.bible import Library
@@ -73,12 +73,18 @@ class ScriptureFinder:
             self._words, self._language = [], language
         new = split_words(text)
         self._words = [*self._words, *new][-max(WINDOW, len(new)) :]
-        quote = self._library.quotes[language].find(self._words)
+        # The line by itself too, because unusual words just before a quotation can hide it.
+        quotes = self._library.quotes[language]
+        earlier = len(self._words) - len(new)
+        whole, alone = quotes.find(self._words), quotes.find(new) if earlier else None
+        if alone and (whole is None or alone.strength > whole.strength):
+            whole = replace(alone, ended=alone.ended + earlier)
+        quote = whole
         if not quote:
             return None
         self._words = self._words[quote.ended :]  # so the same words are not reported twice
         possible = [quote.verse, *quote.others]
-        if any(covers(earlier, verse) for earlier in self._recent for verse in possible):
+        if any(covers(recent, verse) for recent in self._recent for verse in possible):
             return None
         reference = as_reference(quote.verse)
         self._remember(reference)
