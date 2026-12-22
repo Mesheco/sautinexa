@@ -149,6 +149,13 @@ export function TranscriptPanel({ service, listening }: { service: Service; list
           right one is chosen.
         </p>
       )}
+      {listening.leftOut > 0 && listening.serviceId === service.id && (
+        <p role="alert" className="border-b border-line px-4 py-2 text-gold">
+          {listening.leftOut === 1 ? "One piece of speech was" : `${listening.leftOut} pieces of speech were`}{" "}
+          left out, because the words did not sound like English. If the speaker is using Kiswahili,
+          press Stop, choose Kiswahili and start again.
+        </p>
+      )}
       {speech && !speech[language] && (
         <p role="alert" className="border-b border-line px-4 py-2 text-alert">
           The speech models are not installed yet. Close SautiNexa and run scripts\setup.ps1, which

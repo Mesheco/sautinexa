@@ -7,7 +7,15 @@ from starlette.websockets import WebSocketDisconnect
 
 from app.config import Settings
 from app.main import create_app
-from app.speech.engine import SpeechError, Utterance, clean, read_pcm
+from app.speech.engine import (
+    Heard,
+    SpeechError,
+    Utterance,
+    believable,
+    clean,
+    looks_kiswahili,
+    read_pcm,
+)
 
 DASHBOARD = {"origin": "http://127.0.0.1:5173"}
 SPEECH = np.full(16_000, 8_000, dtype="<i2").tobytes()  # one second
@@ -60,7 +68,7 @@ class FakeSpeech:
         text = next(self.texts)
         if isinstance(text, Exception):
             raise text
-        return text
+        return text if isinstance(text, Heard) else Heard(text)
 
 
 @pytest.fixture
@@ -210,3 +218,52 @@ def test_descriptions_of_sounds_are_removed():
 
 def test_audio_is_scaled_for_the_models():
     assert read_pcm(np.array([0, 16384, -32768], dtype="<i2").tobytes()).tolist() == [0, 0.5, -1]
+
+
+def test_untrusted_text_is_reported_but_never_saved(client, service, speech):
+    speech.texts = iter([Heard("", left_out=True), "Amina"])
+    with listen(client, service) as socket:
+        socket.send_bytes(SPEECH)
+        socket.send_bytes(SPEECH)
+        socket.send_text("stop")
+        messages = read_until_closed(socket)
+
+    assert [m for m in messages if m["type"] == "left_out"] == [{"type": "left_out"}]
+    assert lines(client, service) == ["Amina"]
+
+
+# What the two models really wrote for the same Kiswahili recordings.
+@pytest.mark.parametrize(
+    ("invented", "second_opinion"),
+    [
+        ("I'm not going to make a video about this.", "pia haikuwa na mamlaka ya kupuuza sheria"),
+        ("This is the old house of the village.", "lakini ulipanuliwa na njia ya"),
+        ("I'm a real star. " * 5, "maelfu ya miaka iliyopita mwanaume aliyeitwa aristaches"),
+    ],
+)
+def test_english_invented_from_kiswahili_is_refused(invented, second_opinion):
+    assert not believable(invented, second_opinion, seconds=9)
+
+
+def test_a_runaway_loop_is_refused():
+    assert not believable("We are at the airport. " * 6, "reioiteopardmois", seconds=6)
+
+
+@pytest.mark.parametrize(
+    ("spoken", "second_opinion"),
+    [
+        ("Holy, holy, holy, holy is the Lord.", "holi holi holi holi is te lord"),
+        ("Praise the Lord. " * 5, ""),
+        # A strong accent, which the second model spells badly
+        ("I will not give up. " * 5, "ayiwile nitudivapo ayiwel netdivapo ayiwele nutedivapo"),
+        ("Romans chapter 8 verse 28", "ltughum shapto eight fos twenty eight"),
+    ],
+)
+def test_real_repetition_and_accents_are_kept(spoken, second_opinion):
+    assert believable(spoken, second_opinion, seconds=8)
+
+
+def test_kiswahili_is_recognised_by_its_small_words():
+    assert looks_kiswahili("tu katika kitabu cha esaya")
+    assert not looks_kiswahili("there are interesting marble sculptures over some tombs")
+    assert not looks_kiswahili("")

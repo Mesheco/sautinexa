@@ -9,9 +9,9 @@ export function Workspace({ service, listening }: { service: Service; listening:
   return (
     <div className="flex min-h-0 flex-col p-4 lg:h-full">
       <h1 className="mb-4 text-xl font-semibold wrap-anywhere">{service.name}</h1>
-      <div className="grid min-h-0 flex-1 gap-4 lg:max-xl:overflow-y-auto xl:grid-cols-[1fr_minmax(20rem,26rem)] xl:grid-rows-[minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 gap-4 lg:max-xl:grid-rows-[24rem_auto] lg:max-xl:overflow-y-auto xl:grid-cols-[1fr_minmax(20rem,26rem)] xl:grid-rows-[minmax(0,1fr)]">
         <TranscriptPanel key={service.id} service={service} listening={listening} />
-        <div className="grid gap-4 xl:grid-rows-[auto_1fr]">
+        <div className="flex flex-col gap-4 *:shrink-0 *:last:grow xl:min-h-0 xl:overflow-y-auto">
           <Panel title="Projector preview">
             <div className="m-4 grid aspect-video place-items-center rounded bg-black text-muted">
               Nothing on screen

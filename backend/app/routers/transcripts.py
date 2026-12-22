@@ -55,7 +55,7 @@ async def listen(
 ) -> None:
     """The dashboard sends 16 kHz, 16-bit audio, then the word "stop".
 
-    SautiNexa answers with JSON messages: ready, status, line, done or error.
+    SautiNexa answers with JSON messages: ready, status, line, left_out, done or error.
     """
     if websocket.headers.get("origin") not in DASHBOARDS:
         await websocket.close(1008)

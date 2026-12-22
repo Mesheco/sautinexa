@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.2.1"
 
 
 class Settings(BaseSettings):

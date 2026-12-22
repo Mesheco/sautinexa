@@ -75,6 +75,8 @@ class Listening:
 
     def _transcribe(self, utterances: list[Utterance]) -> None:
         for utterance in utterances:
-            text = self._engine.transcribe(utterance.samples, self._language)
-            if text:
-                self._notify({"type": "line", "line": self._save(utterance, text)})
+            heard = self._engine.transcribe(utterance.samples, self._language)
+            if heard.text:
+                self._notify({"type": "line", "line": self._save(utterance, heard.text)})
+            elif heard.left_out:
+                self._notify({"type": "left_out"})

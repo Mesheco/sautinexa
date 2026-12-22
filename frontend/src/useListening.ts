@@ -15,6 +15,8 @@ export interface Listening {
   level: number;
   /** True when the microphone has sent almost nothing for a while. */
   silent: boolean;
+  /** How many pieces of speech were not written, because their text could not be trusted. */
+  leftOut: number;
   problem: string;
   start: (service: Service, language: Language, deviceId: string) => Promise<string | null>;
   stop: () => void;
@@ -31,6 +33,7 @@ export function useListening(): Listening {
   const [status, setStatus] = useState({ speaking: false, behindSeconds: 0 });
   const [level, setLevel] = useState(0);
   const [silent, setSilent] = useState(false);
+  const [leftOut, setLeftOut] = useState(0);
   const [problem, setProblem] = useState("");
   const microphone = useRef<Microphone | null>(null);
   const socket = useRef<WebSocket | null>(null);
@@ -55,6 +58,7 @@ export function useListening(): Listening {
     setPhase("starting");
     setServiceId(service.id);
     setLines([]);
+    setLeftOut(0);
     setProblem("");
     setStatus({ speaking: false, behindSeconds: 0 });
 
@@ -95,6 +99,8 @@ export function useListening(): Listening {
         setStatus({ speaking: message.speaking, behindSeconds: message.behind_seconds });
       } else if (message.type === "line") {
         setLines((earlier) => [...earlier, message.line]);
+      } else if (message.type === "left_out") {
+        setLeftOut((count) => count + 1);
       } else {
         ended = true;
         if (message.type === "error") setProblem(message.message);
@@ -126,5 +132,5 @@ export function useListening(): Listening {
     [],
   );
 
-  return { phase, serviceId, lines, ...status, level, silent, problem, start, stop };
+  return { phase, serviceId, lines, ...status, level, silent, leftOut, problem, start, stop };
 }

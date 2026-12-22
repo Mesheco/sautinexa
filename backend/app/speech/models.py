@@ -204,7 +204,7 @@ def main() -> int:
         try:
             engine.load(language)
             started = time.perf_counter()
-            text = engine.transcribe(audio, language)
+            text = engine.transcribe(audio, language).text
         except SpeechError as error:
             print(error)
             return 1

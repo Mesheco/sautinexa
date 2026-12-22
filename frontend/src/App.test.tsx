@@ -29,7 +29,7 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
     return reply(
       {
         status: databaseReady ? "ok" : "error",
-        version: "0.2.0",
+        version: "0.2.1",
         database: { connected: true, up_to_date: databaseReady, revision: null },
       },
       databaseReady ? 200 : 503,
@@ -296,4 +296,22 @@ test("missing speech models are explained", async () => {
   await openService();
   expect((await screen.findByRole("alert")).textContent).toContain("setup.ps1");
   expect(button("Start listening").disabled).toBe(true);
+});
+
+test("speech that was left out is pointed out, and forgotten on the next start", async () => {
+  const user = await openService();
+  await startListening(user);
+  const first = FakeSocket.latest;
+  first.says({ type: "ready" });
+  first.says({ type: "left_out" });
+  expect(screen.getByRole("alert").textContent).toContain("One piece of speech was left out");
+  first.says({ type: "left_out" });
+  expect(screen.getByRole("alert").textContent).toContain("2 pieces of speech were left out");
+  expect(screen.queryByRole("list", { name: "Transcript lines" })).toBeNull();
+  first.says({ type: "done" });
+  first.closes();
+
+  await user.click(button("Start listening"));
+  await vi.waitFor(() => expect(FakeSocket.latest).not.toBe(first));
+  expect(screen.queryByRole("alert")).toBeNull();
 });

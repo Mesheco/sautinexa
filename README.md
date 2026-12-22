@@ -3,31 +3,31 @@
 SautiNexa will listen to a live sermon, find the Bible references, and let an operator approve
 each verse before it is projected.
 
-This is version 0.2.0. You can set up churches and services, listen to a microphone or mixer, and
+This is version 0.2.1. You can set up churches and services, listen to a microphone or mixer, and
 read and save a live transcript in English or Kiswahili. It does not detect scripture or project yet.
 
-## Update from version 0.1.0
+## Update from an earlier version
 
 This keeps your churches and services. Do the steps in order, and stop if you see red text.
 
-**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.2.0.zip` to your
+**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.2.1.zip` to your
 Downloads folder, and do not open or extract it.
 
 **2. Copy your data somewhere safe.** In the VS Code terminal:
 
 ```powershell
-Copy-Item C:\Projects\sautinexa\backend\data C:\Projects\sautinexa-data-backup -Recurse
+Copy-Item C:\Projects\sautinexa\backend\data C:\Projects\sautinexa-data-backup-0.2.1 -Recurse
 ```
 
 **3. Put the new files over the old ones.** The zip contains no database, so your data stays.
 
 ```powershell
-Expand-Archive "$HOME\Downloads\sautinexa-0.2.0.zip" C:\Projects -Force
+Expand-Archive "$HOME\Downloads\sautinexa-0.2.1.zip" C:\Projects -Force
 ```
 
 Both commands show no message when they work.
 
-**4. Install the new parts.** This downloads about 500 MB once. If the internet drops, run it again
+**4. Install the new parts.** Skip this step if you already have version 0.2.0. It downloads about 500 MB once. If the internet drops, run it again
 and it continues.
 
 ```powershell
@@ -39,7 +39,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 The last line should be `Setup finished.` Just above it, two speech models each transcribe a test
 recording and show how fast your computer is.
 
-**5. Start it** with `.\scripts\start.ps1`. The bottom right corner should say Version 0.2.0.
+**5. Start it** with `.\scripts\start.ps1`. The bottom right corner should say Version 0.2.1.
 
 ## Listen to a service
 
@@ -47,6 +47,9 @@ recording and show how fast your computer is.
 2. Press **Start listening**. The first time, the browser asks to use the microphone. Choose Allow.
 3. Speak. Words appear after each pause.
 4. Press **Stop**. The last words are written before it ends.
+
+If speech is left out because it did not sound like English, the dashboard says so. Kiswahili spoken
+while English is selected is the usual reason.
 
 Use Chrome or Edge. Only the words are saved, never the sound. Tell people when a service is being
 transcribed, and get the speaker's agreement.

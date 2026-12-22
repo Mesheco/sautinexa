@@ -76,3 +76,32 @@ misheard, and a few Kiswahili words were written in Arabic letters.
 
 Try it on Windows with a real microphone, then with a recording or live sound from a church service.
 Those results decide what Phase 3 (language intelligence) should improve first.
+
+## Update 0.2.1: invented lines
+
+**The problem.** On the first Windows test, with English selected, the transcript repeated "I'm not
+going to do it" many times. Nobody confirmed what was being said at that moment. We got the same
+kind of text by playing Kiswahili to the English model. Whisper turns whatever it hears into
+fluent English, and sometimes gets stuck repeating a phrase.
+
+**The fix.** With English selected, each piece of speech is now checked. If it does not sound like
+English, or a phrase is repeated, the Kiswahili model listens to the same sound. The text is left
+out if that model hears Kiswahili, or if the repetition is too fast to be spoken. The dashboard
+says that something was left out. Repetition alone is never a reason to remove text.
+
+| Sound, with English selected | Result |
+| --- | --- |
+| 12 Kiswahili sentences | No invented English was kept |
+| 26 pieces of Kiswahili, 1 to 4 seconds, cut mid-sentence | 6 gave invented English |
+| 32 short English pieces, and 22 English sentences with added echo and noise | All were kept |
+| 30 computer-spoken phrases in two ordinary voices, most repeated ("Praise the Lord" five times) | All were kept |
+| The same 15 phrases in a Kiswahili computer voice, a very strong accent | 13 were kept |
+| 12 kinds of noise without speech | No text |
+| 15 mixtures of seven people talking at once | 7 still gave wrong English |
+
+So a crowd talking near the microphone can still produce wrong lines, and so can a very short
+Kiswahili phrase. No recording of Kenyan-accented English was tested.
+
+Backend tests: 53 of 53 passed. Dashboard tests: 12 of 12 passed. This ran on Linux, not Windows.
+English needs a little more computer time than before: 4.4 times faster than speech on our test
+computer, in one short check.

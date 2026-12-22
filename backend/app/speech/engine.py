@@ -20,6 +20,19 @@ Language = Literal["en", "sw"]
 NOT_SPEECH = re.compile(r"\[[^\]]*\]|\([^)]*\)|[♪♫]")
 
 
+# A phrase of up to 12 words, said at least three times in a row.
+REPEATED = re.compile(r"\b(\w+(?: \w+){0,11}?)(?: \1\b){2,}")
+FASTEST_SPEECH = 4.5  # words a second, for as long as a whole utterance
+
+# Small words that nearly every Kiswahili sentence uses. Left out: any that are English words too.
+KISWAHILI_WORDS = frozenset(
+    "na ya wa kwa ni za la cha vya katika kama hii hiyo hayo huu huo hizi hizo hili hilo hiki "
+    "hicho wale yale ile zile wake yake zake lake chake wao yao zao wetu yetu yangu yako kuwa "
+    "kila lakini pia sana zaidi hata tu baada kabla ambayo ambao ambaye wakati watu mtu mungu "
+    "bwana yesu sisi mimi wewe yeye leo sasa ndiyo hapana kitabu sura mstari".split()
+)
+
+
 class SpeechError(Exception):
     """A speech problem, explained for the operator."""
 
@@ -38,6 +51,48 @@ class Utterance:
     @property
     def end_ms(self) -> int:
         return (self.start + len(self.samples)) * 1000 // SAMPLE_RATE
+
+
+@dataclass(frozen=True)
+class Heard:
+    text: str
+    # True when there was speech, but the text for it could not be trusted and was removed.
+    left_out: bool = False
+
+
+def plain(text: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9 ]", "", text.lower().replace("-", " ")).split())
+
+
+def agreement(first: str, second: str) -> float:
+    """How alike two transcripts sound on paper: 1 is the same letters, 0 is nothing alike."""
+    a, b = plain(first).replace(" ", ""), plain(second).replace(" ", "")
+    if not a or not b:
+        return 0.0
+    row = list(range(len(b) + 1))
+    for i, letter in enumerate(a, 1):
+        previous, row[0] = row[0], i
+        for j, other in enumerate(b, 1):
+            change = previous + (letter != other)
+            previous, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, change)
+    return 1 - row[-1] / max(len(a), len(b))
+
+
+def looks_kiswahili(text: str) -> bool:
+    words = plain(text).split()
+    return sum(word in KISWAHILI_WORDS for word in words) >= max(1, len(words) / 8)
+
+
+def believable(text: str, second_opinion: str, seconds: float) -> bool:
+    """Checks suspicious English against the other model, which cannot invent whole sentences.
+
+    An unusual accent also looks suspicious, so text is refused only for a clear reason.
+    """
+    if agreement(text, second_opinion) >= 0.5:
+        return True
+    words = plain(text)
+    too_fast = len(words.split()) / seconds > FASTEST_SPEECH
+    return not (looks_kiswahili(second_opinion) or (REPEATED.search(words) and too_fast))
 
 
 def read_pcm(data: bytes) -> np.ndarray:
@@ -172,13 +227,16 @@ class SpeechEngine:
             "sw": KISWAHILI_MODEL,
         }
         self._recognisers: dict[str, Any] = {}
+        self._language_detector: Any = None
         self._lock = threading.Lock()
 
     def model_name(self, language: Language) -> str:
         return self._models[language].name
 
     def installed(self, language: Language) -> bool:
-        return all(m.installed(self._models_dir) for m in (VOICE_DETECTOR, self._models[language]))
+        # English also needs the Kiswahili model, to check suspicious text.
+        needed = {VOICE_DETECTOR, self._models[language], KISWAHILI_MODEL}
+        return all(model.installed(self._models_dir) for model in needed)
 
     def load(self, language: Language) -> None:
         with self._lock:
@@ -206,6 +264,14 @@ class SpeechEngine:
                 num_threads=threads,
             )
         encoder, decoder, tokens, _ = self._models[language].files
+        sherpa = load_library()
+        detector = sherpa.SpokenLanguageIdentificationConfig(
+            whisper=sherpa.SpokenLanguageIdentificationWhisperConfig(
+                encoder=str(folder / encoder), decoder=str(folder / decoder)
+            ),
+            num_threads=threads,
+        )
+        self._language_detector = sherpa.SpokenLanguageIdentification(detector)
         return recogniser.from_whisper(
             encoder=str(folder / encoder),
             decoder=str(folder / decoder),
@@ -217,9 +283,33 @@ class SpeechEngine:
     def splitter(self) -> Splitter:
         return Splitter(VOICE_DETECTOR.folder(self._models_dir) / VOICE_DETECTOR.files[0])
 
-    def transcribe(self, samples: np.ndarray, language: Language) -> str:
+    def transcribe(self, samples: np.ndarray, language: Language) -> Heard:
+        text = self._recognise(samples, language)
+        if language == "sw":
+            return Heard(text)
+
+        # Whisper turns every sound into fluent English. Given Kiswahili, it invents sentences or
+        # repeats one over and over. Real repetition is common in sermons, so repeated text is
+        # only a reason to check, never a reason to remove.
+        if self._sounds_english(samples) and not REPEATED.search(plain(text)):
+            return Heard(text)
+        self.load("sw")
+        second_opinion = self._recognise(samples, "sw")
+        if not text:
+            return Heard("", left_out=looks_kiswahili(second_opinion))
+        if believable(text, second_opinion, len(samples) / SAMPLE_RATE):
+            return Heard(text)
+        return Heard("", left_out=True)
+
+    def _sounds_english(self, samples: np.ndarray) -> bool:
+        stream = self._language_detector.create_stream()
+        stream.accept_waveform(SAMPLE_RATE, samples)
+        return self._language_detector.compute(stream) == "en"
+
+    def _recognise(self, samples: np.ndarray, language: Language) -> str:
         recogniser = self._recognisers[language]
         stream = recogniser.create_stream()
         stream.accept_waveform(SAMPLE_RATE, samples)
         recogniser.decode_stream(stream)
-        return clean(stream.result.text)
+        text = clean(stream.result.text)
+        return text if plain(text) else ""  # Whisper sometimes writes only a stray bracket

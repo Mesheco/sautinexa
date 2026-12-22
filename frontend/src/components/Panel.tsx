@@ -5,7 +5,7 @@ export function Panel({ title, children }: { title: string; children: ReactNode 
   return (
     <section
       aria-label={title}
-      className="flex min-h-56 flex-col rounded-lg border border-line bg-panel lg:min-h-0"
+      className="flex min-h-56 flex-col rounded-lg border border-line bg-panel"
     >
       <h2 className="border-b border-line px-4 py-3 font-semibold">{title}</h2>
       {children}

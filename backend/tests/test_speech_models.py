@@ -120,7 +120,7 @@ def split(engine, audio):
 @real_models
 def test_english_speech_becomes_text(engine, recording):
     [utterance] = split(engine, recording)
-    assert "yellow lamps" in engine.transcribe(utterance.samples, "en").lower()
+    assert "yellow lamps" in engine.transcribe(utterance.samples, "en").text.lower()
 
 
 @real_models
@@ -156,7 +156,14 @@ def test_a_short_phrase_is_joined_to_the_next_one(engine, recording):
 def test_the_kiswahili_model_writes_only_latin_letters(engine, recording):
     engine.load("sw")
     # Backwards speech is nonsense, which is when other alphabets used to appear.
-    assert engine.transcribe(recording[::-1].copy(), "sw").isascii()
+    assert engine.transcribe(recording[::-1].copy(), "sw").text.isascii()
+
+
+@real_models
+def test_a_phrase_that_is_really_repeated_is_kept(engine, recording):
+    phrase = recording[: int(1.6 * SAMPLE_RATE)]
+    heard = engine.transcribe(np.tile(phrase, 5), "en")
+    assert heard.text and not heard.left_out
 
 
 @real_models
