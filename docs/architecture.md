@@ -88,6 +88,7 @@ Speech models, downloaded by setup from the sherpa-onnx project on GitHub:
 `letter_patterns.json` was made from the training transcripts of FLEURS (Google, CC BY 4.0), plus a
 short list of church words. That licence allows commercial use, but the product must credit FLEURS.
 The script is `backend/tools/build_language_table.py`.
+`kiswahili_example.wav` is three and a half seconds of one FLEURS recording, under the same licence.
 
 Setup changes one part of the Omnilingual model, so that it writes only Latin letters. Its licence
 asks us to say so if we give the changed model to others.

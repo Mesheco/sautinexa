@@ -21,7 +21,8 @@ SAMPLE_RATE = 16_000
 QUIET = np.zeros(SAMPLE_RATE // 4, dtype=np.float32)
 
 # Whisper describes sounds that are not speech, such as "[MUSIC]" or "(water running)".
-NOT_SPEECH = re.compile(r"\[[^\]]*\]|\([^)]*\)|[♪♫]")
+# The Kiswahili model writes "<unk>" for a sound it has no letter for.
+NOT_SPEECH = re.compile(r"\[[^\]]*\]|\([^)]*\)|<[^>]*>|[♪♫]")
 
 
 # A phrase of up to 12 words, said at least three times in a row.
@@ -35,6 +36,11 @@ KISWAHILI_WORDS = frozenset(
     "kila lakini pia sana zaidi hata tu baada kabla ambayo ambao ambaye wakati watu mtu mungu "
     "bwana yesu sisi mimi wewe yeye leo sasa ndiyo hapana kitabu sura mstari".split()
 )
+
+
+# Clear Kiswahili, played to the model before sound that it wrote badly. See _hear_letters.
+EXAMPLE = Path(__file__).with_name("kiswahili_example.wav")
+SLOWEST_LETTERS = 4  # letters a second. Normal speech has 6 to 15
 
 
 class SpeechError(Exception):
@@ -82,6 +88,8 @@ def to_words(letters: list[str], times: list[float]) -> list[Word]:
     words, current = [], ""
     start = end = 0.0
     for letter, time in zip([*letters, " "], [*times, 0.0], strict=True):
+        if letter.startswith("<"):
+            continue  # "<unk>", which is not a letter
         if letter.strip():
             start = start if current else time
             current, end = current + letter, time
@@ -107,6 +115,29 @@ def agreement(first: str, second: str) -> float:
             change = previous + (letter != other)
             previous, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, change)
     return 1 - row[-1] / max(len(a), len(b))
+
+
+def without_vowels(text: str) -> float:
+    """The share of words that have no vowel. Real English and Kiswahili have almost none."""
+    words = plain(text).split()
+    return sum(not re.search("[aeiouy0-9]", word) for word in words) / max(1, len(words))
+
+
+def suspicious(text: str, seconds: float) -> bool:
+    """True when the Kiswahili model may have missed letters, so it should try again."""
+    letters = plain(text).replace(" ", "")
+    vowels = sum(letter in "aeiou" for letter in letters)
+    return (
+        len(letters) < SLOWEST_LETTERS * seconds
+        or vowels < 0.34 * len(letters)
+        or without_vowels(text) > 0.15
+    )
+
+
+def readable(text: str) -> bool:
+    """False for text such as "v wdm w", which has no real words to show."""
+    has_word = re.search(r"\b(?=\w*[aeiouy])\w{2,}|[0-9]", plain(text))
+    return bool(has_word) and without_vowels(text) < 0.5
 
 
 def looks_kiswahili(text: str) -> bool:
@@ -259,6 +290,7 @@ class SpeechEngine:
         }
         self._recognisers: dict[str, Any] = {}
         self._language_detector: Any = None
+        self._example = read_wav(EXAMPLE)
         self._lock = threading.Lock()
 
     def model_name(self, listen: Listen) -> str:
@@ -327,7 +359,8 @@ class SpeechEngine:
         if listen == "auto":
             return self._transcribe_either(samples, previous)
         if listen == "sw":
-            return one_line(self._hear_letters(samples)[0], "sw")
+            text = self._hear_letters(samples)[0]
+            return one_line(text, "sw") if readable(text) else Heard(left_out=bool(text))
 
         # Whisper turns every sound into fluent English. Given Kiswahili, it invents sentences or
         # repeats one over and over. Real repetition is common in sermons, so repeated text is
@@ -345,9 +378,10 @@ class SpeechEngine:
 
     def _transcribe_either(self, samples: np.ndarray, previous: Language | None) -> Heard:
         """The Kiswahili model listens to everything, and Whisper writes the English parts."""
-        spans = find_languages(self._hear_letters(samples)[1], previous)
-        if not spans:
-            return Heard()
+        heard, words = self._hear_letters(samples)
+        if not readable(heard):
+            return Heard(left_out=bool(heard))
+        spans = find_languages(words, previous)
         # Cut halfway between the last word in one language and the first in the next.
         cuts = [
             int((before.words[-1].end + after.words[0].start) / 2 * SAMPLE_RATE)
@@ -364,8 +398,9 @@ class SpeechEngine:
                 complete = len(plain(english).split()) >= len(span.words) / 2
                 if complete and believable(english, text, (end - start) / SAMPLE_RATE):
                     text = english
-            lines.append(Line(text, span.language, start, end, span.confidence))
-        return Heard(tuple(lines))
+            if readable(text):
+                lines.append(Line(text, span.language, start, end, span.confidence))
+        return Heard(tuple(lines), left_out=not lines)
 
     def _sounds_english(self, samples: np.ndarray) -> bool:
         stream = self._language_detector.create_stream()
@@ -377,12 +412,37 @@ class SpeechEngine:
         return text if plain(text) else ""  # Whisper sometimes writes only a stray bracket
 
     def _hear_letters(self, samples: np.ndarray) -> tuple[str, list[Word]]:
-        """What the Kiswahili model hears. It spells English too, though less well."""
+        """What the Kiswahili model hears. It spells English too, though less well.
+
+        In a noisy or echoing room, this model sometimes takes the speech for a language with
+        another alphabet, such as Arabic or Telugu. Only Latin letters are allowed, so what is
+        left has few vowels or is almost empty. Hearing clear Kiswahili first usually cures that.
+        """
+        seconds = len(samples) / SAMPLE_RATE
+        first = self._listen_for_letters(samples)
+        if not suspicious(first[0], seconds):
+            return first
+        loudness = np.sqrt(np.mean(samples**2) / np.mean(self._example**2))
+        example = np.concatenate([self._example * loudness, QUIET])
+        second = self._listen_for_letters(np.concatenate([example, samples]), skip=len(example))
+
+        def letters_in_words(heard: tuple[str, list[Word]]) -> int:
+            return sum(len(word) for word in plain(heard[0]).split() if not without_vowels(word))
+
+        return max(first, second, key=letters_in_words)
+
+    def _listen_for_letters(self, samples: np.ndarray, skip: int = 0) -> tuple[str, list[Word]]:
+        """Leaves out what was said in the first samples, as many as skip."""
         result = self._decode(samples, "sw")
-        added, last = len(QUIET) / SAMPLE_RATE, len(samples) / SAMPLE_RATE
-        times = [min(max(time - added, 0.0), last) for time in result.timestamps]
-        text = clean(result.text)
-        return (text if plain(text) else ""), to_words(result.tokens, times)
+        before, last = (len(QUIET) + skip) / SAMPLE_RATE, (len(samples) - skip) / SAMPLE_RATE
+        times = [time - before for time in result.timestamps]
+        words = [
+            Word(word.text, min(max(word.start, 0.0), last), min(max(word.end, 0.0), last))
+            for word in to_words(result.tokens, times)
+            if not skip or word.start >= -len(QUIET) / SAMPLE_RATE / 2
+        ]
+        text = clean(" ".join(word.text for word in words))
+        return (text if plain(text) else ""), words
 
     def _decode(self, samples: np.ndarray, language: Language) -> Any:
         recogniser = self._recognisers[language]

@@ -11,6 +11,8 @@ from app.speech.engine import (
     clean,
     looks_kiswahili,
     read_pcm,
+    readable,
+    suspicious,
     to_words,
 )
 from tests.fakes import SILENCE, SPEECH, listen, read_until_closed
@@ -250,3 +252,38 @@ def test_letters_are_joined_into_words_with_times():
     words = to_words(list(" ni  sisi"), [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8])
     assert [(w.text, w.start, w.end) for w in words] == [("ni", 0.1, 0.2), ("sisi", 0.5, 0.8)]
     assert to_words([], []) == []
+
+
+def test_unknown_sounds_are_not_words():
+    assert clean("<unk>") == ""
+    assert clean("bwana <unk> asifiwe") == "bwana asifiwe"
+    assert to_words(["n", "i", " ", "<unk>"], [0, 0.1, 0.2, 0.3])[0].text == "ni"
+    assert len(to_words(["n", "i", " ", "<unk>"], [0, 0.1, 0.2, 0.3])) == 1
+
+
+# The first two were on a real screen. The model had taken Kiswahili for another alphabet.
+@pytest.mark.parametrize("text", ["v wdm w", "amni my wndm mwez k nltfr", "n", ""])
+def test_text_without_real_words_is_refused(text):
+    assert suspicious(text, seconds=3)
+    assert not readable(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "bwana asifiwe",
+        "my God, why",
+        "Amen.",
+        "Psalm 23",
+        "28",
+        "ni",
+        "faunaleta furambayo wanadamu awezi leta",
+    ],
+)
+def test_real_words_are_kept(text):
+    assert readable(text)
+
+
+def test_normal_speech_is_not_checked_twice():
+    assert not suspicious("tufungue biblia zetu katika kitabu cha warumi", seconds=4)
+    assert not suspicious("let us open our bibles to the book of romans", seconds=4)

@@ -77,3 +77,34 @@ run on Windows or with a real microphone.** Chrome was given a recording in plac
 Try Automatic with your own voice, changing between English and Kiswahili. A recording of a real
 service, used with permission, would show what to improve. Then Phase 4, finding scripture. It needs a
 decision about which Bible translations SautiNexa may legally use.
+
+## Update 0.4.1: broken Kiswahili lines
+
+**The problem.** On lyn's Windows PC, some lines were `<unk>`, or had lost their vowels, such as
+"v wdm w". We could make the same kind of line by adding echo and noise to Kiswahili recordings.
+
+**The cause.** The Kiswahili model knows 1,600 languages. When the sound is unclear, it sometimes takes
+Kiswahili for a language with another alphabet, such as Telugu or Arabic. SautiNexa allows only Latin
+letters, so just a few loose letters were left. We saw this by running the unchanged model on the
+same sound. We did not have the sound from lyn's PC, so this is the likely cause there, not a proven
+one.
+
+**The fix.** If a piece of text has too few vowels or letters, the model listens again, this time
+after a short example of clear Kiswahili. The better of the two texts is used. If neither has real
+words, no line is written, and the dashboard says that something was left out.
+
+| Kiswahili pieces, 2 to 6 seconds, with heavy echo and noise added | Before | After |
+| --- | --- | --- |
+| Letters that match the sentence, in the 25 pieces that looked wrong (of 240) | 143 | 366 |
+| Pieces among those 25 that became mostly readable | - | 9 |
+| Pieces left out, because no real words were found | 4 | 3 |
+
+These pieces were also used to design the fix. On 300 other pieces, half Kiswahili and half English,
+with lighter echo and noise, 23 looked wrong. One got a clearly better line, 1
+English line that was missing appeared, 2 were left out, and the rest changed little or not at all.
+
+**What this does not fix.** Unclear sound still gives wrong words, and some broken lines can remain. A
+microphone close to the speaker, or a cable from the church mixer, helps more than any setting.
+A second listen takes extra time, but only for the pieces that look wrong.
+
+Backend tests: 240 of 240 passed. Dashboard tests: 23 of 23 passed. This ran on Linux, not Windows.
