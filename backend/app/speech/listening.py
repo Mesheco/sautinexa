@@ -7,7 +7,8 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from app.speech.engine import SAMPLE_RATE, Language, SpeechEngine, Utterance, read_pcm
+from app.speech.engine import SAMPLE_RATE, Line, SpeechEngine, Utterance, read_pcm
+from app.speech.language import Language, Listen
 
 logger = logging.getLogger(__name__)
 
@@ -23,12 +24,13 @@ class Listening:
     def __init__(
         self,
         engine: SpeechEngine,
-        language: Language,
-        save: Callable[[Utterance, str], dict[str, Any]],
+        listen: Listen,
+        save: Callable[[Utterance, Line], dict[str, Any]],
         notify: Notify,
     ) -> None:
         self._engine = engine
-        self._language = language
+        self._listen = listen
+        self._previous: Language | None = None  # the language of the last line
         self._save = save
         self._notify = notify
         self._audio: queue.Queue[bytes | None] = queue.Queue()
@@ -75,8 +77,9 @@ class Listening:
 
     def _transcribe(self, utterances: list[Utterance]) -> None:
         for utterance in utterances:
-            heard = self._engine.transcribe(utterance.samples, self._language)
-            if heard.text:
-                self._notify({"type": "line", "line": self._save(utterance, heard.text)})
-            elif heard.left_out:
+            heard = self._engine.transcribe(utterance.samples, self._listen, self._previous)
+            for line in heard.lines:
+                self._previous = line.language
+                self._notify({"type": "line", "line": self._save(utterance, line)})
+            if heard.left_out:
                 self._notify({"type": "left_out"})

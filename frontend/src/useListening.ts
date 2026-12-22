@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type Language, listenAddress, type Service, type TranscriptLine } from "./api";
+import { type Listen, listenAddress, type Service, type TranscriptLine } from "./api";
 import { explainMicrophoneProblem, type Microphone, openMicrophone } from "./microphone";
 
 export type Phase = "idle" | "starting" | "listening" | "finishing";
@@ -18,8 +18,10 @@ export interface Listening {
   /** How many pieces of speech were not written, because their text could not be trusted. */
   leftOut: number;
   problem: string;
-  start: (service: Service, language: Language, deviceId: string) => Promise<string | null>;
+  start: (service: Service, language: Listen, deviceId: string) => Promise<string | null>;
   stop: () => void;
+  /** Stops showing a line that was deleted. */
+  forget: (line: TranscriptLine) => void;
 }
 
 const SILENT_LEVEL = 0.002;
@@ -54,7 +56,7 @@ export function useListening(): Listening {
   }, [closeMicrophone]);
 
   /** Resolves to the device in use, or null if listening did not start. */
-  async function start(service: Service, language: Language, deviceId: string) {
+  async function start(service: Service, language: Listen, deviceId: string) {
     setPhase("starting");
     setServiceId(service.id);
     setLines([]);
@@ -116,6 +118,9 @@ export function useListening(): Listening {
     return microphone.current.deviceId;
   }
 
+  const forget = (gone: TranscriptLine) =>
+    setLines((earlier) => earlier.filter((line) => line.id !== gone.id));
+
   // Ask before the page is closed by accident during a sermon.
   useEffect(() => {
     if (phase === "idle") return;
@@ -132,5 +137,5 @@ export function useListening(): Listening {
     [],
   );
 
-  return { phase, serviceId, lines, ...status, level, silent, leftOut, problem, start, stop };
+  return { phase, serviceId, lines, ...status, level, silent, leftOut, problem, start, stop, forget };
 }

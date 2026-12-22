@@ -18,6 +18,7 @@ let churches: Church[];
 let services: Service[];
 let savedLines: TranscriptLine[];
 let modelsInstalled: boolean;
+let deleteWorks: boolean;
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -29,13 +30,18 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
     return reply(
       {
         status: databaseReady ? "ok" : "error",
-        version: "0.2.1",
+        version: "0.3.0",
         database: { connected: true, up_to_date: databaseReady, revision: null },
       },
       databaseReady ? 200 : 503,
     );
 
-  if (url === "/api/speech") return reply({ en: modelsInstalled, sw: modelsInstalled });
+  if (url === "/api/speech") return reply({ auto: modelsInstalled, en: modelsInstalled, sw: modelsInstalled });
+  if (options?.method === "DELETE") {
+    if (!deleteWorks) return reply({ detail: "This line was already deleted" }, 404);
+    savedLines = savedLines.filter((l) => !url.endsWith(`/transcript/${l.id}`));
+    return new Response(null, { status: 204 });
+  }
   if (url.endsWith("/transcript")) return reply(savedLines);
 
   if (url === "/api/churches") {
@@ -81,6 +87,7 @@ const line = (id: string, text: string): TranscriptLine => ({
   id,
   spoken_at: "2026-12-27T06:01:00Z",
   language: "en",
+  language_confidence: null,
   text,
 });
 
@@ -90,6 +97,7 @@ let microphone: Parameters<typeof openMicrophone>[1];
 beforeEach(() => {
   savedLines = [];
   modelsInstalled = true;
+  deleteWorks = true;
   closeMicrophone.mockClear();
   vi.mocked(openMicrophone).mockImplementation(async (_deviceId, events) => {
     microphone = events;
@@ -314,4 +322,48 @@ test("speech that was left out is pointed out, and forgotten on the next start",
   await user.click(button("Start listening"));
   await vi.waitFor(() => expect(FakeSocket.latest).not.toBe(first));
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("the language is found automatically unless the operator chooses one", async () => {
+  const user = await openService();
+  await startListening(user);
+  const socket = FakeSocket.latest;
+  expect(socket.url).toContain("listen?language=auto");
+  socket.says({ type: "ready" });
+  const heard = { ...line("l1", "karibuni"), language: "sw", language_confidence: 0.99 };
+  socket.says({ type: "line", line: heard });
+  socket.says({ type: "line", line: { ...line("l2", "Hallelujah."), language_confidence: 0.6 } });
+
+  expect(screen.getByTitle("Kiswahili").textContent).toBe("SW");
+  expect(screen.getByTitle("Probably English, but not certain").textContent).toBe("EN?");
+});
+
+test("a saved line and a live line can be deleted, after a second click", async () => {
+  savedLines = [line("l1", "Wrong."), line("l2", "Welcome.")];
+  const user = await openService();
+  await startListening(user);
+  FakeSocket.latest.says({ type: "ready" });
+  FakeSocket.latest.says({ type: "line", line: line("l3", "Also wrong.") });
+
+  await user.click(button("Delete line: Wrong."));
+  await user.click(button("Keep"));
+  expect(shownLines()).toEqual(["Wrong.", "Welcome.", "Also wrong."]);
+
+  for (const text of ["Wrong.", "Also wrong."]) {
+    await user.click(button(`Delete line: ${text}`));
+    await user.click(button("Delete"));
+  }
+  await vi.waitFor(() => expect(shownLines()).toEqual(["Welcome."]));
+  expect(savedLines.map((l) => l.id)).toEqual(["l2"]);
+});
+
+test("a line that could not be deleted stays, with the reason", async () => {
+  savedLines = [line("l1", "Welcome.")];
+  deleteWorks = false;
+  const user = await openService();
+  await user.click(await screen.findByRole("button", { name: "Delete line: Welcome." }));
+  await user.click(button("Delete"));
+
+  expect(await screen.findByText("This line was already deleted")).toBeTruthy();
+  expect(shownLines()).toEqual(["Welcome."]);
 });

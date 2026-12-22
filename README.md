@@ -3,32 +3,33 @@
 SautiNexa will listen to a live sermon, find the Bible references, and let an operator approve
 each verse before it is projected.
 
-This is version 0.2.1. You can set up churches and services, listen to a microphone or mixer, and
-read and save a live transcript in English or Kiswahili. It does not detect scripture or project yet.
+This is version 0.3.0. You can set up churches and services, listen to a microphone or mixer, and
+read and save a live transcript. It tells English and Kiswahili apart by itself. It does not detect
+scripture or project yet.
 
 ## Update from an earlier version
 
 This keeps your churches and services. Do the steps in order, and stop if you see red text.
 
-**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.2.1.zip` to your
+**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.3.0.zip` to your
 Downloads folder, and do not open or extract it.
 
 **2. Copy your data somewhere safe.** In the VS Code terminal:
 
 ```powershell
-Copy-Item C:\Projects\sautinexa\backend\data C:\Projects\sautinexa-data-backup-0.2.1 -Recurse
+Copy-Item C:\Projects\sautinexa\backend\data C:\Projects\sautinexa-data-backup-0.3.0 -Recurse
 ```
 
 **3. Put the new files over the old ones.** The zip contains no database, so your data stays.
 
 ```powershell
-Expand-Archive "$HOME\Downloads\sautinexa-0.2.1.zip" C:\Projects -Force
+Expand-Archive "$HOME\Downloads\sautinexa-0.3.0.zip" C:\Projects -Force
 ```
 
 Both commands show no message when they work.
 
-**4. Install the new parts.** Skip this step if you already have version 0.2.0. It downloads about 500 MB once. If the internet drops, run it again
-and it continues.
+**4. Install the new parts.** Skip this step if you already have version 0.2.0 or 0.2.1. It downloads
+about 500 MB once. If the internet drops, run it again and it continues.
 
 ```powershell
 cd C:\Projects\sautinexa
@@ -39,23 +40,35 @@ Set-ExecutionPolicy -Scope Process Bypass
 The last line should be `Setup finished.` Just above it, two speech models each transcribe a test
 recording and show how fast your computer is.
 
-**5. Start it** with `.\scripts\start.ps1`. The bottom right corner should say Version 0.2.1.
+**5. Start it.** This also updates the database.
+
+```powershell
+cd C:\Projects\sautinexa
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\start.ps1
+```
+
+The bottom right corner of the dashboard should say Version 0.3.0.
 
 ## Listen to a service
 
-1. Choose the service on the left, then the microphone or mixer, then the language being spoken.
+1. Choose the service on the left, then the microphone or mixer. Leave the language on Automatic.
 2. Press **Start listening**. The first time, the browser asks to use the microphone. Choose Allow.
 3. Speak. Words appear after each pause.
 4. Press **Stop**. The last words are written before it ends.
 
-If speech is left out because it did not sound like English, the dashboard says so. Kiswahili spoken
-while English is selected is the usual reason.
+**EN** or **SW** beside each line shows its language. A question mark, such as **EN?**, means that
+SautiNexa is not certain. If the speaker changes language, a new line starts.
+
+To remove a wrong line, press the bin beside it, then **Delete**. A deleted line cannot be brought
+back.
+
+Automatic does more work for English than "English only". If the dashboard keeps saying that it is
+behind, and the whole service is in one language, press Stop and choose that language.
+With "English only", speech that does not sound like English is left out, and the dashboard says so.
 
 Use Chrome or Edge. Only the words are saved, never the sound. Tell people when a service is being
 transcribed, and get the speaker's agreement.
-
-If the language changes for a long time, press Stop, change the language, and start again. The new
-lines join the same transcript.
 
 ## Set up on Windows 11
 
@@ -122,13 +135,14 @@ The last line should be `All checks passed.` Tests use a temporary database, not
 | `backend/app/` | The Python backend: settings, database tables, and the API |
 | `backend/app/speech/` | Finds speech in the audio and turns it into text |
 | `backend/models/` | The speech models. Downloaded by setup, and never sent to Git |
+| `backend/tools/` | Rebuilds the table that tells the languages apart. You do not need it |
 | `backend/migrations/` | The history of changes to the database tables |
 | `backend/tests/` | Backend tests |
 | `backend/data/sautinexa.db` | Your data. Created by setup, and never sent to Git |
 | `frontend/src/` | The React dashboard and its tests |
 | `scripts/` | The PowerShell commands above |
 | `docs/architecture.md` | How the parts fit together, and why |
-| `docs/phase-1-report.md`, `docs/phase-2-report.md` | What was built and tested in each phase |
+| `docs/phase-1-report.md` to `docs/phase-3-report.md` | What was built and tested in each phase |
 
 With SautiNexa running, http://127.0.0.1:8000/docs lists every backend address and lets you try it.
 That page needs internet, because it loads its design from another website.

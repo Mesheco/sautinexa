@@ -1,9 +1,10 @@
 import { Mic, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
+  deleteLine,
   getSpeechStatus,
   getTranscript,
-  type Language,
+  type Listen,
   type Service,
   type SpeechStatus,
   type TranscriptLine,
@@ -11,16 +12,22 @@ import {
 import { listMicrophones } from "../microphone";
 import type { Listening } from "../useListening";
 import { NotYet, Panel } from "./Panel";
+import { TranscriptRow } from "./TranscriptRow";
 
-const SAVED_LANGUAGE = "sautinexa.language";
+const SAVED_LANGUAGE = "sautinexa.listen";
 const SAVED_MICROPHONE = "sautinexa.microphone";
 const BEHIND_WARNING_SECONDS = 20;
 
-const formatClock = new Intl.DateTimeFormat(undefined, {
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-});
+const CHOICES: Record<Listen, string> = {
+  auto: "Automatic",
+  en: "English only",
+  sw: "Kiswahili only",
+};
+
+function savedLanguage(): Listen {
+  const saved = localStorage.getItem(SAVED_LANGUAGE);
+  return saved === "en" || saved === "sw" ? saved : "auto";
+}
 
 function activity(listening: Listening): string {
   if (listening.phase === "starting") return "Getting ready…";
@@ -36,9 +43,7 @@ export function TranscriptPanel({ service, listening }: { service: Service; list
   const [loadError, setLoadError] = useState("");
   const [microphones, setMicrophones] = useState<MediaDeviceInfo[]>([]);
   const [deviceId, setDeviceId] = useState(() => localStorage.getItem(SAVED_MICROPHONE) ?? "");
-  const [language, setLanguage] = useState<Language>(() =>
-    localStorage.getItem(SAVED_LANGUAGE) === "sw" ? "sw" : "en",
-  );
+  const [language, setLanguage] = useState<Listen>(savedLanguage);
   const { phase } = listening;
   const active = phase !== "idle";
 
@@ -63,7 +68,7 @@ export function TranscriptPanel({ service, listening }: { service: Service; list
   const following = useRef(true);
   useEffect(() => {
     if (following.current && list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [lines.length]);
+  }, [lines.length, active, listening.silent, listening.leftOut]); // messages shrink the list
 
   async function start() {
     following.current = true;
@@ -73,6 +78,12 @@ export function TranscriptPanel({ service, listening }: { service: Service; list
     localStorage.setItem(SAVED_MICROPHONE, used);
     setMicrophones(await listMicrophones());
     setDeviceId(used);
+  }
+
+  async function remove(line: TranscriptLine) {
+    await deleteLine(service, line);
+    setSaved((earlier) => earlier?.filter((other) => other.id !== line.id) ?? null);
+    listening.forget(line);
   }
 
   const known = microphones.some((m) => m.deviceId === deviceId);
@@ -104,10 +115,13 @@ export function TranscriptPanel({ service, listening }: { service: Service; list
             className="field py-1.5"
             value={language}
             disabled={active}
-            onChange={(event) => setLanguage(event.target.value as Language)}
+            onChange={(event) => setLanguage(event.target.value as Listen)}
           >
-            <option value="en">English</option>
-            <option value="sw">Kiswahili</option>
+            {Object.entries(CHOICES).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </label>
         {phase === "listening" || phase === "finishing" ? (
@@ -153,7 +167,7 @@ export function TranscriptPanel({ service, listening }: { service: Service; list
         <p role="alert" className="border-b border-line px-4 py-2 text-gold">
           {listening.leftOut === 1 ? "One piece of speech was" : `${listening.leftOut} pieces of speech were`}{" "}
           left out, because the words did not sound like English. If the speaker is using Kiswahili,
-          press Stop, choose Kiswahili and start again.
+          press Stop, choose Automatic and start again.
         </p>
       )}
       {speech && !speech[language] && (
@@ -178,14 +192,7 @@ export function TranscriptPanel({ service, listening }: { service: Service; list
           className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 max-lg:max-h-[60dvh]"
         >
           {lines.map((line) => (
-            <li key={line.id} className="flex gap-3">
-              <time dateTime={line.spoken_at} className="shrink-0 pt-1 text-xs text-muted tabular-nums">
-                {formatClock.format(new Date(line.spoken_at))}
-              </time>
-              <p lang={line.language} className="text-base leading-relaxed wrap-anywhere">
-                {line.text}
-              </p>
-            </li>
+            <TranscriptRow key={line.id} line={line} onDelete={remove} />
           ))}
         </ol>
       ) : (

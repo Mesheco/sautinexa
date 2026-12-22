@@ -9,12 +9,15 @@ from app.config import Settings
 from app.main import create_app
 from app.speech.engine import (
     Heard,
+    Line,
     SpeechError,
     Utterance,
     believable,
     clean,
     looks_kiswahili,
+    one_line,
     read_pcm,
+    to_words,
 )
 
 DASHBOARD = {"origin": "http://127.0.0.1:5173"}
@@ -49,6 +52,7 @@ class FakeSpeech:
         self.texts = iter(f"line {n}" for n in range(1, 100))
         self.missing = False
         self.delay = 0
+        self.previous = []
 
     def installed(self, language):
         return not self.missing
@@ -63,12 +67,13 @@ class FakeSpeech:
     def splitter(self):
         return FakeSplitter()
 
-    def transcribe(self, samples, language):
+    def transcribe(self, samples, listen, previous=None):
+        self.previous.append(previous)
         time.sleep(self.delay)
         text = next(self.texts)
         if isinstance(text, Exception):
             raise text
-        return text if isinstance(text, Heard) else Heard(text)
+        return text if isinstance(text, Heard) else one_line(text, "sw" if listen == "sw" else "en")
 
 
 @pytest.fixture
@@ -145,6 +150,7 @@ def test_listening_again_adds_to_the_same_transcript(client, service):
 def test_words_are_saved_when_the_page_is_closed_suddenly(client, service, speech):
     speech.delay = 0.1
     with listen(client, service) as socket:
+        assert socket.receive_json() == {"type": "ready"}  # the dashboard waits for this too
         for _ in range(4):
             socket.send_bytes(SPEECH)
 
@@ -190,7 +196,7 @@ def test_blank_results_are_not_saved(client, service, speech):
 
 def test_missing_models_are_explained_and_do_not_block_the_next_try(client, service, speech):
     speech.missing = True
-    assert client.get("/api/speech").json() == {"en": False, "sw": False}
+    assert client.get("/api/speech").json() == {"auto": False, "en": False, "sw": False}
     for _ in range(2):
         with listen(client, service) as socket:
             assert "not installed" in socket.receive_json()["message"]
@@ -221,7 +227,7 @@ def test_audio_is_scaled_for_the_models():
 
 
 def test_untrusted_text_is_reported_but_never_saved(client, service, speech):
-    speech.texts = iter([Heard("", left_out=True), "Amina"])
+    speech.texts = iter([Heard(left_out=True), "Amina"])
     with listen(client, service) as socket:
         socket.send_bytes(SPEECH)
         socket.send_bytes(SPEECH)
@@ -267,3 +273,75 @@ def test_kiswahili_is_recognised_by_its_small_words():
     assert looks_kiswahili("tu katika kitabu cha esaya")
     assert not looks_kiswahili("there are interesting marble sculptures over some tombs")
     assert not looks_kiswahili("")
+
+
+def two_languages():
+    return Heard(
+        (
+            Line("bwana asifiwe", "sw", 0, 6_000, 0.99),
+            Line("Praise the Lord.", "en", 6_000, None, 0.7),
+        )
+    )
+
+
+def test_each_line_keeps_its_own_language(client, service, speech):
+    speech.texts = iter([two_languages(), "Amen"])
+    with listen(client, service, "auto") as socket:
+        socket.send_bytes(SPEECH)
+        socket.send_bytes(SPEECH)
+        socket.send_text("stop")
+        messages = read_until_closed(socket)
+
+    saved = client.get(f"{service}/transcript").json()
+    assert [m["line"] for m in messages if m["type"] == "line"] == saved
+    assert [(line["language"], line["language_confidence"]) for line in saved] == [
+        ("sw", 0.99),
+        ("en", 0.7),
+        ("en", None),
+    ]
+    assert saved[0]["spoken_at"] < saved[1]["spoken_at"] < saved[2]["spoken_at"]
+    assert speech.previous == [None, "en"]  # the language carries over to the next utterance
+
+
+def test_an_unknown_language_is_refused(client, service):
+    with pytest.raises(WebSocketDisconnect), listen(client, service, "fr"):
+        pass
+
+
+def test_a_line_can_be_deleted_for_good(client, service, speech):
+    speech.texts = iter([two_languages()])
+    with listen(client, service, "auto") as socket:
+        socket.send_bytes(SPEECH)
+        socket.send_text("stop")
+        read_until_closed(socket)
+    unwanted = client.get(f"{service}/transcript").json()[0]["id"]
+
+    assert client.delete(f"{service}/transcript/{unwanted}").status_code == 204
+    assert lines(client, service) == ["Praise the Lord."]
+    assert client.delete(f"{service}/transcript/{unwanted}").status_code == 404
+
+
+def test_a_line_cannot_be_deleted_through_another_service_or_church(client, service):
+    with listen(client, service) as socket:
+        socket.send_bytes(SPEECH)
+        socket.send_text("stop")
+        read_until_closed(socket)
+    line = client.get(f"{service}/transcript").json()[0]["id"]
+    church = service.split("/services/")[0]
+    other_service = client.post(
+        f"{church}/services", json={"name": "Jioni", "starts_at": "2026-12-27T17:00:00+03:00"}
+    ).json()["id"]
+    other_church = client.post("/api/churches", json={"name": "Second"}).json()["id"]
+
+    for path in (
+        f"{church}/services/{other_service}",
+        f"/api/churches/{other_church}/services/{service.split('/')[-1]}",
+    ):
+        assert client.delete(f"{path}/transcript/{line}").status_code == 404
+    assert lines(client, service) == ["line 1"]
+
+
+def test_letters_are_joined_into_words_with_times():
+    words = to_words(list(" ni  sisi"), [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8])
+    assert [(w.text, w.start, w.end) for w in words] == [("ni", 0.1, 0.2), ("sisi", 0.5, 0.8)]
+    assert to_words([], []) == []

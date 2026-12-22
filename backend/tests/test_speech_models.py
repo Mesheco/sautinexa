@@ -109,6 +109,10 @@ def recording():
     return read_wav(english / "test_wavs/0.wav")
 
 
+def text_of(heard):
+    return " ".join(line.text for line in heard.lines)
+
+
 def split(engine, audio):
     splitter = engine.splitter()
     found = []
@@ -120,7 +124,7 @@ def split(engine, audio):
 @real_models
 def test_english_speech_becomes_text(engine, recording):
     [utterance] = split(engine, recording)
-    assert "yellow lamps" in engine.transcribe(utterance.samples, "en").text.lower()
+    assert "yellow lamps" in text_of(engine.transcribe(utterance.samples, "en")).lower()
 
 
 @real_models
@@ -129,7 +133,7 @@ def test_pauses_split_speech_and_keep_the_right_times(engine, recording):
     first, second = split(engine, np.concatenate([recording, pause, recording]))
 
     expected_gap = (len(recording) + len(pause)) * 1000 // SAMPLE_RATE
-    assert abs(second.start_ms - first.start_ms - expected_gap) < 100
+    assert abs(second.ms_at(0) - first.ms_at(0) - expected_gap) < 100
 
 
 @real_models
@@ -156,14 +160,14 @@ def test_a_short_phrase_is_joined_to_the_next_one(engine, recording):
 def test_the_kiswahili_model_writes_only_latin_letters(engine, recording):
     engine.load("sw")
     # Backwards speech is nonsense, which is when other alphabets used to appear.
-    assert engine.transcribe(recording[::-1].copy(), "sw").text.isascii()
+    assert text_of(engine.transcribe(recording[::-1].copy(), "sw")).isascii()
 
 
 @real_models
 def test_a_phrase_that_is_really_repeated_is_kept(engine, recording):
     phrase = recording[: int(1.6 * SAMPLE_RATE)]
     heard = engine.transcribe(np.tile(phrase, 5), "en")
-    assert heard.text and not heard.left_out
+    assert heard.lines and not heard.left_out
 
 
 @real_models
@@ -179,3 +183,27 @@ def test_speech_without_pauses_is_still_cut_in_time(engine, recording):
     parts = split(engine, np.tile(voiced, 20))
     assert max(len(part.samples) for part in parts) <= 29 * SAMPLE_RATE
     assert sum(len(part.samples) for part in parts) > 70 * SAMPLE_RATE
+
+
+@real_models
+def test_english_is_detected_and_written_by_the_english_model(engine, recording):
+    engine.load("auto")
+    [line] = engine.transcribe(recording, "auto").lines
+    assert line.language == "en" and line.confidence > 0.9
+    assert "yellow lamps" in line.text  # the Kiswahili model spells these words less well
+    assert line.text[0].isupper()  # and it never writes capital letters
+
+
+@real_models
+def test_a_piece_cut_out_of_the_middle_of_speech_is_still_heard(engine, recording):
+    engine.load("auto")
+    for start in (1, 2):
+        piece = recording[start * SAMPLE_RATE : (start + 2) * SAMPLE_RATE]
+        assert engine.transcribe(piece, "auto").lines
+
+
+@real_models
+def test_sound_without_words_gives_no_lines(engine):
+    engine.load("auto")
+    noise = np.random.default_rng(1).normal(0, 0.01, 2 * SAMPLE_RATE).astype(np.float32)
+    assert engine.transcribe(noise, "auto").lines == ()

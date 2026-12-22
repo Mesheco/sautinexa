@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 import pytest
 from alembic import command
 from fastapi.testclient import TestClient
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -44,3 +44,26 @@ def test_the_database_refuses_blank_names(migrated_url):
         session.add(Church(name="   "))
         with pytest.raises(IntegrityError):
             session.commit()
+
+
+def test_older_lines_get_the_language_of_their_session(database_url):
+    config = alembic_config(database_url)
+    command.upgrade(config, "0002")
+    now = "'2026-12-22 09:00:00'"
+    with build_engine(database_url).begin() as old:
+        for statement in (
+            f"INSERT INTO churches (id, name, created_at) VALUES ('c', 'Neema', {now})",
+            "INSERT INTO services (id, church_id, name, starts_at, created_at) "
+            f"VALUES ('s', 'c', 'Ibada', {now}, {now})",
+            "INSERT INTO audio_sessions (id, service_id, language, model, started_at) "
+            f"VALUES ('a', 's', 'sw', 'omnilingual', {now}), ('b', 's', 'en', 'whisper', {now})",
+            "INSERT INTO transcript_segments "
+            "(id, audio_session_id, start_ms, end_ms, text, created_at) "
+            f"VALUES ('1', 'a', 0, 5, 'karibuni', {now}), ('2', 'b', 0, 5, 'Welcome', {now})",
+        ):
+            old.execute(text(statement))
+    command.upgrade(config, "head")
+
+    with build_engine(database_url).connect() as new:
+        query = "SELECT text, language, language_confidence FROM transcript_segments ORDER BY id"
+        assert new.execute(text(query)).all() == [("karibuni", "sw", None), ("Welcome", "en", None)]

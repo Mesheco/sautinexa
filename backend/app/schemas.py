@@ -42,12 +42,14 @@ class TranscriptLine(BaseModel):
     id: uuid.UUID
     spoken_at: datetime
     language: str
+    language_confidence: float | None
     text: str
 
 
 class SpeechStatus(BaseModel):
     """Which languages have their models installed."""
 
+    auto: bool
     en: bool
     sw: bool
 

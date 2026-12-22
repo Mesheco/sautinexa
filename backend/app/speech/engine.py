@@ -1,20 +1,24 @@
 """Finds speech in the audio and turns it into text, using models on this computer."""
 
+import itertools
 import os
 import re
 import threading
 import wave
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import numpy as np
 
 from app.config import Settings
+from app.speech.language import Language, Listen, Word, find_languages
 from app.speech.models import ENGLISH_MODELS, KISWAHILI_MODEL, VOICE_DETECTOR
 
 SAMPLE_RATE = 16_000
-Language = Literal["en", "sw"]
+# Both models often miss words, or write nothing, when a sound starts or ends in the middle of
+# speech. A little silence added on each side prevents most of that.
+QUIET = np.zeros(SAMPLE_RATE // 4, dtype=np.float32)
 
 # Whisper describes sounds that are not speech, such as "[MUSIC]" or "(water running)".
 NOT_SPEECH = re.compile(r"\[[^\]]*\]|\([^)]*\)|[♪♫]")
@@ -44,20 +48,47 @@ class Utterance:
     start: int  # samples since listening started
     samples: np.ndarray
 
-    @property
-    def start_ms(self) -> int:
-        return self.start * 1000 // SAMPLE_RATE
+    def ms_at(self, sample: int | None) -> int:
+        """The time of a sample in this utterance, or of its end, since listening started."""
+        after = len(self.samples) if sample is None else sample
+        return (self.start + after) * 1000 // SAMPLE_RATE
 
-    @property
-    def end_ms(self) -> int:
-        return (self.start + len(self.samples)) * 1000 // SAMPLE_RATE
+
+@dataclass(frozen=True)
+class Line:
+    """Text in one language. A new line starts where the speaker changes language."""
+
+    text: str
+    language: Language
+    start: int = 0  # samples since the utterance started
+    end: int | None = None  # empty means the end of the utterance
+    # How sure the language is, from 0.5 to 1. Empty when the operator chose the language.
+    confidence: float | None = None
 
 
 @dataclass(frozen=True)
 class Heard:
-    text: str
+    lines: tuple[Line, ...] = ()
     # True when there was speech, but the text for it could not be trusted and was removed.
     left_out: bool = False
+
+
+def one_line(text: str, language: Language) -> Heard:
+    return Heard((Line(text, language),) if text else ())
+
+
+def to_words(letters: list[str], times: list[float]) -> list[Word]:
+    """Joins the single letters that the Kiswahili model writes into words with times."""
+    words, current = [], ""
+    start = end = 0.0
+    for letter, time in zip([*letters, " "], [*times, 0.0], strict=True):
+        if letter.strip():
+            start = start if current else time
+            current, end = current + letter, time
+        elif current:
+            words.append(Word(current, start, end))
+            current = ""
+    return words
 
 
 def plain(text: str) -> str:
@@ -230,15 +261,21 @@ class SpeechEngine:
         self._language_detector: Any = None
         self._lock = threading.Lock()
 
-    def model_name(self, language: Language) -> str:
-        return self._models[language].name
+    def model_name(self, listen: Listen) -> str:
+        languages = ("en", "sw") if listen == "auto" else (listen,)
+        return "+".join(self._models[language].name for language in languages)
 
-    def installed(self, language: Language) -> bool:
+    def installed(self, listen: Listen) -> bool:
         # English also needs the Kiswahili model, to check suspicious text.
-        needed = {VOICE_DETECTOR, self._models[language], KISWAHILI_MODEL}
+        spoken = self._models["en" if listen == "auto" else listen]
+        needed = {VOICE_DETECTOR, spoken, KISWAHILI_MODEL}
         return all(model.installed(self._models_dir) for model in needed)
 
-    def load(self, language: Language) -> None:
+    def load(self, listen: Listen) -> None:
+        for language in ("en", "sw") if listen == "auto" else (listen,):
+            self._load(language)
+
+    def _load(self, language: Language) -> None:
         with self._lock:
             if language in self._recognisers:
                 return
@@ -283,33 +320,73 @@ class SpeechEngine:
     def splitter(self) -> Splitter:
         return Splitter(VOICE_DETECTOR.folder(self._models_dir) / VOICE_DETECTOR.files[0])
 
-    def transcribe(self, samples: np.ndarray, language: Language) -> Heard:
-        text = self._recognise(samples, language)
-        if language == "sw":
-            return Heard(text)
+    def transcribe(
+        self, samples: np.ndarray, listen: Listen, previous: Language | None = None
+    ) -> Heard:
+        """Pass the language of the line before as previous. It helps with very short phrases."""
+        if listen == "auto":
+            return self._transcribe_either(samples, previous)
+        if listen == "sw":
+            return one_line(self._hear_letters(samples)[0], "sw")
 
         # Whisper turns every sound into fluent English. Given Kiswahili, it invents sentences or
         # repeats one over and over. Real repetition is common in sermons, so repeated text is
         # only a reason to check, never a reason to remove.
+        text = self._hear_english(samples)
         if self._sounds_english(samples) and not REPEATED.search(plain(text)):
-            return Heard(text)
+            return one_line(text, "en")
         self.load("sw")
-        second_opinion = self._recognise(samples, "sw")
+        second_opinion = self._hear_letters(samples)[0]
         if not text:
-            return Heard("", left_out=looks_kiswahili(second_opinion))
+            return Heard(left_out=looks_kiswahili(second_opinion))
         if believable(text, second_opinion, len(samples) / SAMPLE_RATE):
-            return Heard(text)
-        return Heard("", left_out=True)
+            return one_line(text, "en")
+        return Heard(left_out=True)
+
+    def _transcribe_either(self, samples: np.ndarray, previous: Language | None) -> Heard:
+        """The Kiswahili model listens to everything, and Whisper writes the English parts."""
+        spans = find_languages(self._hear_letters(samples)[1], previous)
+        if not spans:
+            return Heard()
+        # Cut halfway between the last word in one language and the first in the next.
+        cuts = [
+            int((before.words[-1].end + after.words[0].start) / 2 * SAMPLE_RATE)
+            for before, after in itertools.pairwise(spans)
+        ]
+        lines = []
+        for span, start, end in zip(spans, [0, *cuts], [*cuts, len(samples)], strict=True):
+            if start == end:
+                continue  # words that the model placed after the end of the sound
+            text = span.text
+            if span.language == "en":
+                english = self._hear_english(samples[start:end])
+                # Whisper writes better English, but sometimes stops early or makes things up.
+                complete = len(plain(english).split()) >= len(span.words) / 2
+                if complete and believable(english, text, (end - start) / SAMPLE_RATE):
+                    text = english
+            lines.append(Line(text, span.language, start, end, span.confidence))
+        return Heard(tuple(lines))
 
     def _sounds_english(self, samples: np.ndarray) -> bool:
         stream = self._language_detector.create_stream()
         stream.accept_waveform(SAMPLE_RATE, samples)
         return self._language_detector.compute(stream) == "en"
 
-    def _recognise(self, samples: np.ndarray, language: Language) -> str:
+    def _hear_english(self, samples: np.ndarray) -> str:
+        text = clean(self._decode(samples, "en").text)
+        return text if plain(text) else ""  # Whisper sometimes writes only a stray bracket
+
+    def _hear_letters(self, samples: np.ndarray) -> tuple[str, list[Word]]:
+        """What the Kiswahili model hears. It spells English too, though less well."""
+        result = self._decode(samples, "sw")
+        added, last = len(QUIET) / SAMPLE_RATE, len(samples) / SAMPLE_RATE
+        times = [min(max(time - added, 0.0), last) for time in result.timestamps]
+        text = clean(result.text)
+        return (text if plain(text) else ""), to_words(result.tokens, times)
+
+    def _decode(self, samples: np.ndarray, language: Language) -> Any:
         recogniser = self._recognisers[language]
         stream = recogniser.create_stream()
-        stream.accept_waveform(SAMPLE_RATE, samples)
+        stream.accept_waveform(SAMPLE_RATE, np.concatenate([QUIET, samples, QUIET]))
         recogniser.decode_stream(stream)
-        text = clean(stream.result.text)
-        return text if plain(text) else ""  # Whisper sometimes writes only a stray bracket
+        return stream.result

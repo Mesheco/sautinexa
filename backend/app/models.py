@@ -92,7 +92,7 @@ class AudioSession(Base):
     service_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("services.id", ondelete="RESTRICT"), index=True
     )
-    language: Mapped[str] = mapped_column(String(8))
+    language: Mapped[str] = mapped_column(String(8))  # "en", "sw", or "auto" to detect it
     # Which model wrote the text, so results from different models can be compared later.
     model: Mapped[str] = mapped_column(String(80))
     started_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
@@ -108,6 +108,10 @@ class TranscriptSegment(Base):
         UniqueConstraint("audio_session_id", "start_ms"),
         CheckConstraint("start_ms >= 0 AND end_ms > start_ms", name="times_in_order"),
         CheckConstraint("length(trim(text)) > 0", name="text_not_blank"),
+        CheckConstraint("language IN ('en', 'sw')", name="language_known"),
+        CheckConstraint(
+            "language_confidence BETWEEN 0.5 AND 1", name="language_confidence_in_range"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -117,4 +121,7 @@ class TranscriptSegment(Base):
     start_ms: Mapped[int]
     end_ms: Mapped[int]
     text: Mapped[str] = mapped_column(Text)
+    language: Mapped[str] = mapped_column(String(8))
+    # Empty when the operator chose the language.
+    language_confidence: Mapped[float | None]
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)

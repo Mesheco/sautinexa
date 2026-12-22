@@ -3,9 +3,9 @@
 import asyncio
 import uuid
 from datetime import timedelta
-from typing import Any
+from typing import Any, get_args
 
-from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -13,7 +13,8 @@ from starlette.concurrency import run_in_threadpool
 from app.models import AudioSession, Service, TranscriptSegment, utc_now
 from app.routers.churches import CurrentService, DbSession
 from app.schemas import SpeechStatus, TranscriptLine
-from app.speech.engine import Language, SpeechError, Utterance
+from app.speech.engine import Line, SpeechError, Utterance
+from app.speech.language import Listen
 from app.speech.listening import Listening
 
 router = APIRouter(prefix="/api", tags=["transcripts"])
@@ -27,7 +28,8 @@ def to_line(segment: TranscriptSegment, audio: AudioSession) -> TranscriptLine:
     return TranscriptLine(
         id=segment.id,
         spoken_at=audio.started_at + timedelta(milliseconds=segment.start_ms),
-        language=audio.language,
+        language=segment.language,
+        language_confidence=segment.language_confidence,
         text=segment.text,
     )
 
@@ -35,7 +37,7 @@ def to_line(segment: TranscriptSegment, audio: AudioSession) -> TranscriptLine:
 @router.get("/speech")
 def read_speech_status(request: Request) -> SpeechStatus:
     speech = request.app.state.speech
-    return SpeechStatus(en=speech.installed("en"), sw=speech.installed("sw"))
+    return SpeechStatus(**{listen: speech.installed(listen) for listen in get_args(Listen)})
 
 
 @router.get(f"{SERVICE}/transcript")
@@ -49,9 +51,22 @@ def read_transcript(service: CurrentService, session: DbSession) -> list[Transcr
     return [to_line(segment, audio) for segment, audio in session.execute(query)]
 
 
+@router.delete(f"{SERVICE}/transcript/{{line_id}}", status_code=204)
+def delete_line(line_id: uuid.UUID, service: CurrentService, session: DbSession) -> None:
+    """Removes a line for good. It must belong to this service."""
+    segment = session.get(TranscriptSegment, line_id)
+    if (
+        segment is None
+        or session.get_one(AudioSession, segment.audio_session_id).service_id != service.id
+    ):
+        raise HTTPException(404, "This line was already deleted")
+    session.delete(segment)
+    session.commit()
+
+
 @router.websocket(f"{SERVICE}/listen")
 async def listen(
-    websocket: WebSocket, church_id: uuid.UUID, service_id: uuid.UUID, language: Language
+    websocket: WebSocket, church_id: uuid.UUID, service_id: uuid.UUID, language: Listen
 ) -> None:
     """The dashboard sends 16 kHz, 16-bit audio, then the word "stop".
 
@@ -92,13 +107,15 @@ async def listen(
         if not loop.is_closed():
             loop.call_soon_threadsafe(messages.put_nowait, message)
 
-    def save(utterance: Utterance, text: str) -> dict[str, Any]:
+    def save(utterance: Utterance, line: Line) -> dict[str, Any]:
         with Session(state.engine) as session:
             segment = TranscriptSegment(
                 audio_session_id=audio.id,
-                start_ms=utterance.start_ms,
-                end_ms=utterance.end_ms,
-                text=text,
+                start_ms=utterance.ms_at(line.start),
+                end_ms=utterance.ms_at(line.end),
+                text=line.text,
+                language=line.language,
+                language_confidence=line.confidence,
             )
             session.add(segment)
             session.commit()
@@ -121,7 +138,7 @@ async def listen(
 
 
 def begin(
-    state: Any, church_id: uuid.UUID, service_id: uuid.UUID, language: Language
+    state: Any, church_id: uuid.UUID, service_id: uuid.UUID, language: Listen
 ) -> AudioSession | None:
     with Session(state.engine, expire_on_commit=False) as session:
         service = session.get(Service, service_id)

@@ -21,23 +21,33 @@ export interface Health {
 
 export type Language = "en" | "sw";
 
-/** Which languages have their speech models installed. */
-export type SpeechStatus = Record<Language, boolean>;
+/** What the operator can choose. "auto" finds the language of each line. */
+export type Listen = "auto" | Language;
+
+/** Which choices have their speech models installed. */
+export type SpeechStatus = Record<Listen, boolean>;
 
 export interface TranscriptLine {
   id: string;
   spoken_at: string;
   language: Language;
+  /** From 0.5, a guess, to 1. Null when the operator chose the language. */
+  language_confidence: number | null;
   text: string;
 }
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
+async function request<T>(
+  path: string,
+  body?: unknown,
+  method = body ? "POST" : "GET",
+): Promise<T> {
   const response = await fetch(`/api${path}`, {
-    method: body ? "POST" : "GET",
+    method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   }).catch(() => null);
 
+  if (response?.status === 204) return undefined as T; // done, with nothing to send back
   if (response?.ok) return response.json();
 
   const problem = await response?.json().catch(() => null);
@@ -77,6 +87,9 @@ export const getSpeechStatus = () => request<SpeechStatus>("/speech");
 export const getTranscript = (service: Service) =>
   request<TranscriptLine[]>(`${servicePath(service)}/transcript`);
 
+export const deleteLine = (service: Service, line: TranscriptLine) =>
+  request<void>(`${servicePath(service)}/transcript/${line.id}`, undefined, "DELETE");
+
 /** Where live audio is sent. */
-export const listenAddress = (service: Service, language: Language) =>
+export const listenAddress = (service: Service, language: Listen) =>
   `ws://${location.host}/api${servicePath(service)}/listen?language=${language}`;

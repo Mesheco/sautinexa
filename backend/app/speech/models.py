@@ -200,17 +200,18 @@ def main() -> int:
     engine = SpeechEngine(settings)
     english = ENGLISH_MODELS[settings.english_model].folder(settings.models_dir)
     audio = read_wav(english / "test_wavs/0.wav")[:68_000]  # the first sentence is enough
-    for language in ("en", "sw"):
+    names = {"en": "English", "sw": "Kiswahili", "auto": "Automatic"}
+    for listen, name in names.items():
         try:
-            engine.load(language)
+            engine.load(listen)
             started = time.perf_counter()
-            text = engine.transcribe(audio, language).text
+            heard = engine.transcribe(audio, listen)
         except SpeechError as error:
             print(error)
             return 1
         speed = len(audio) / 16_000 / (time.perf_counter() - started)
-        name = {"en": "English", "sw": "Kiswahili"}[language]
-        print(f"\nThe {name} model heard the test recording as: {text}")
+        text = " ".join(line.text for line in heard.lines)
+        print(f"\n{name} listening heard the test recording as: {text}")
         print(f"This computer transcribes {speed:.1f} times faster than people speak.")
         if speed < 1.5:
             print("That is slow. Live text may fall behind during a long sermon.")
