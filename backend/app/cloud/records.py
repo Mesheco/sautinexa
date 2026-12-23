@@ -16,6 +16,7 @@ from app.models import (
     AudioSession,
     Base,
     BibleTranslation,
+    Campus,
     Church,
     ChurchImage,
     ChurchStyle,
@@ -52,6 +53,7 @@ def of_church(model: Any) -> Callable[[Select, uuid.UUID], Select]:
 # In an order that lets each record find the ones that it belongs to.
 KINDS = (
     Kind("church", Church, "id", lambda query, church_id: query.where(Church.id == church_id)),
+    Kind("campus", Campus, "id", of_church(Campus)),
     Kind("service", Service, "id", of_church(Service)),
     Kind("session", AudioSession, "id", of_service(AudioSession)),
     Kind(
@@ -162,17 +164,17 @@ class Writer:
     def _to_row(self, kind: Kind, record_id: str, data: Data) -> dict[str, Any]:
         row = self._identity(kind, record_id)
         for column in columns(kind):
-            if column.key not in data:
+            if column.key not in data and not column.nullable:
                 raise CloudError("Another computer has a different SautiNexa. Update both.")
-            value = data[column.key]
+            value = data.get(column.key)
             if value is not None and isinstance(column.type, Uuid):
                 value = uuid.UUID(value)
             elif value is not None and isinstance(column.type, UtcDateTime):
                 value = datetime.fromisoformat(value)
             row[column.key] = value
+        if kind.name in ("campus", "service") and row["church_id"] != self._church_id:
+            raise CloudError("The online copy has a record of another church.")
         if kind.name == "service":
-            if row["church_id"] != self._church_id:
-                raise CloudError("The online copy has a record of another church.")
             row["name"] = self._free_name(row)
         if kind.name == "image" and "data" in data:
             row["data"] = base64.b64decode(data["data"])
@@ -181,8 +183,12 @@ class Writer:
                 f"The other computer uses the Bible {row['translation']}, which is not on this "
                 "one. Update SautiNexa on this computer."
             )
-        # The line or passage may have been deleted here meanwhile.
-        for name, other in (("segment_id", "line"), ("detection_id", "passage")):
+        # What it belongs to may have been deleted here meanwhile.
+        for name, other in (
+            ("campus_id", "campus"),
+            ("segment_id", "line"),
+            ("detection_id", "passage"),
+        ):
             if row.get(name) and (other, str(row[name])) not in self._have:
                 row[name] = None
         return row

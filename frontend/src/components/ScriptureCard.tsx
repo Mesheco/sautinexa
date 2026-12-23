@@ -8,7 +8,8 @@ interface Props {
   detection: Detection;
   /** Where this passage is on the projector, or null when it is not there. */
   onScreen: "On screen" | "Hidden" | null;
-  onDecide: (status: Decision) => Promise<void>;
+  /** Left out on a phone that only changes slides. */
+  onDecide?: (status: Decision) => Promise<void>;
   /** Approves the passage if it is still waiting, then projects it. */
   onProject: () => Promise<void>;
   onCorrect: (passage: string) => Promise<void>;
@@ -67,18 +68,22 @@ export function ScriptureCard({ detection, onScreen, onDecide, onProject, onCorr
                 <MonitorUp size={14} aria-hidden /> Project
               </button>
             )}
-            <button
-              className="button-quiet shrink-0 py-1"
-              aria-label={`Undo ${label}`}
-              disabled={busy}
-              onClick={() => run(() => onDecide("pending"))}
-            >
-              <Undo2 size={14} aria-hidden /> Undo
-            </button>
+            {onDecide && (
+              <button
+                className="button-quiet shrink-0 py-1"
+                aria-label={`Undo ${label}`}
+                disabled={busy}
+                onClick={() => run(() => onDecide("pending"))}
+              >
+                <Undo2 size={14} aria-hidden /> Undo
+              </button>
+            )}
           </>
         )}
       </li>
     );
+
+  if (!onDecide) return null;
 
   return (
     <li

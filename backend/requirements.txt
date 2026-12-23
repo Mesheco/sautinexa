@@ -13,3 +13,6 @@ python-docx==1.2.0
 reportlab==5.2.0
 # Connects to the online copy, if you use cloud sync.
 pg8000==1.31.8
+# For phones on the same Wi-Fi: the encrypted connection, and the square code to scan.
+cryptography==51.0.1
+segno==1.6.6

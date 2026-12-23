@@ -5,15 +5,20 @@ import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from sqlalchemy.exc import SQLAlchemyError
-from starlette.middleware.trustedhost import TrustedHostMiddleware
+from sqlalchemy.orm import Session
 
+from app.access.accounts import Invitations, Tries
+from app.access.door import Door, HostCheck
+from app.access.rules import guard
+from app.backup import database_file
 from app.cloud.sync import CloudSync
 from app.config import APP_VERSION, Settings
 from app.database import build_engine
 from app.presentation.stage import Stages
 from app.routers import (
+    access,
     backups,
     churches,
     cloud,
@@ -43,7 +48,15 @@ def create_app(settings: Settings | None = None, speech: SpeechEngine | None = N
             # Listening still works without them, and the scripture panel says what is missing.
             logger.exception("The Bibles could not be loaded")
         app.state.cloud.start()
+        try:
+            with Session(engine) as session:
+                wanted = access.should_be_open(session)
+        except SQLAlchemyError:
+            wanted = False  # the health page explains what is wrong with the database
+        if wanted:
+            app.state.door.open()
         yield
+        app.state.door.close()
         app.state.cloud.stop()
         engine.dispose()
 
@@ -59,17 +72,29 @@ def create_app(settings: Settings | None = None, speech: SpeechEngine | None = N
         settings.models_dir, app.state.speech.unload, app.state.listening_lock
     )
     app.state.cloud = CloudSync(engine, settings, app.state.stages, app.state.listening_lock)
-    # There is no sign-in yet, so only answer requests addressed to this computer.
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
-    app.include_router(health.router)
-    app.include_router(churches.router)
-    app.include_router(transcripts.router)
-    app.include_router(scripture.router)
-    app.include_router(screen.router)
-    app.include_router(sermons.router)
-    app.include_router(backups.router)
-    app.include_router(cloud.router)
-    app.include_router(models.router)
+    app.state.tries = Tries()
+    app.state.invitations = Invitations()
+    app.state.door = Door(
+        app,
+        settings.dashboard_dir,
+        database_file(settings).parent / "wifi-certificate.pem",
+        settings.network_port,
+    )
+    app.add_middleware(HostCheck, allowed_hosts=["127.0.0.1", "localhost"])
+    # The guard looks up each address in app/access/rules.py. No router is added without it.
+    for part in (
+        health,
+        access,
+        churches,
+        transcripts,
+        scripture,
+        screen,
+        sermons,
+        backups,
+        cloud,
+        models,
+    ):
+        app.include_router(part.router, dependencies=[Depends(guard)])
     return app
 
 

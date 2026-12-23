@@ -27,10 +27,12 @@ interface Props {
   church: Church;
   state: ScreenState | null;
   connected: boolean;
+  /** Opened over the Wi-Fi. The projector is on the church computer, so this cannot open it. */
+  away: boolean;
 }
 
 /** What the congregation sees now, and the buttons that change it. */
-export function ScreenPanel({ church, state, connected }: Props) {
+export function ScreenPanel({ church, state, connected, away }: Props) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [copied, setCopied] = useState(false);
@@ -106,9 +108,11 @@ export function ScreenPanel({ church, state, connected }: Props) {
         {state.projectors ? "Window open" : "Window not open"}
         {state.obs > 0 && ", OBS connected"}
       </span>
-      <button className="button-quiet py-1" onClick={() => run(() => openProjector(church.id))}>
-        <MonitorUp size={16} aria-hidden /> Open projector window
-      </button>
+      {!away && (
+        <button className="button-quiet py-1" onClick={() => run(() => openProjector(church.id))}>
+          <MonitorUp size={16} aria-hidden /> Open projector window
+        </button>
+      )}
     </>
   );
 
@@ -182,7 +186,7 @@ export function ScreenPanel({ church, state, connected }: Props) {
         </div>
       </div>
 
-      {!hasSecondScreen() && !state.projectors && (
+      {!away && !hasSecondScreen() && !state.projectors && (
         <p className="border-t border-line px-4 py-2 text-xs text-muted">
           This computer has one screen now. Connect the projector, press the Windows key and P
           together, and choose Extend.
@@ -200,7 +204,7 @@ export function ScreenPanel({ church, state, connected }: Props) {
       )}
 
       <details className="border-t border-line px-4 py-2">
-        <summary className="cursor-pointer text-muted">Slide design and OBS</summary>
+        <summary className="cursor-pointer text-muted">{away ? "Slide design" : "Slide design and OBS"}</summary>
         <div className="mt-3 space-y-3 pb-2">
           <div className="flex flex-wrap gap-3">
             {choice<Theme>("Theme", style.theme, THEMES, (theme) => changeStyle(church.id, { theme }))}
@@ -235,7 +239,7 @@ export function ScreenPanel({ church, state, connected }: Props) {
               )}
             </div>
           ))}
-          <div>
+          <div hidden={away}>
             <p className="text-xs text-muted">
               For a live stream, add a Browser source in OBS with this address, 1920 wide and 1080
               high. The verse appears over your video.

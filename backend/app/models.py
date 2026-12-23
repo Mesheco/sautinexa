@@ -108,6 +108,22 @@ class Church(Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
 
 
+class Campus(Base):
+    """One of the places where a church meets."""
+
+    __tablename__ = "campuses"
+    __table_args__ = (CheckConstraint("length(trim(name)) > 0", name="name_not_blank"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    # Two computers that were apart can each add "Main", so the API checks the name, not the table.
+    church_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("churches.id", ondelete="RESTRICT"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120))
+    location: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+
+
 class Service(Base):
     """One church service, such as "Sunday first service" on a given date."""
 
@@ -119,6 +135,9 @@ class Service(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     church_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("churches.id", ondelete="RESTRICT"))
+    campus_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("campuses.id", ondelete="SET NULL"), index=True
+    )
     name: Mapped[str] = mapped_column(String(120))
     starts_at: Mapped[datetime] = mapped_column(UtcDateTime)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
@@ -330,3 +349,82 @@ class SyncConflict(Base):
     theirs: Mapped[Any] = mapped_column(JSON)
     device: Mapped[str] = mapped_column(String(120))  # the other computer
     found_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+
+
+# Who may use this computer's SautiNexa. These tables belong to the computer, not to a church: they
+# never go into a backup or online, and a restore keeps them. See app/access. A church is named by
+# its identity only, because a restore can remove it for a while.
+
+
+class User(Base):
+    """A person who signs in with a password."""
+
+    __tablename__ = "users"
+    __table_args__ = (UniqueConstraint("username"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    username: Mapped[str] = mapped_column(String(40))  # in small letters
+    name: Mapped[str] = mapped_column(String(120))
+    password: Mapped[str] = mapped_column(String(200))  # scrambled, see app/access/passwords.py
+    owner: Mapped[bool] = mapped_column(default=False)  # may do everything, for every church
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+
+
+class Membership(Base):
+    """What a person may do in one church."""
+
+    __tablename__ = "memberships"
+    __table_args__ = (CheckConstraint("role IN ('admin', 'operator')", name="role_known"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    church_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    role: Mapped[str] = mapped_column(String(16))
+
+
+class SignIn(Base):
+    """One browser that is signed in: a person's, or a phone that was connected with a code."""
+
+    __tablename__ = "sign_ins"
+    __table_args__ = (
+        UniqueConstraint("token_hash"),
+        CheckConstraint("role IN ('remote', 'approver')", name="role_known"),
+        CheckConstraint(
+            "(user_id IS NULL) = (church_id IS NOT NULL AND role IS NOT NULL)", name="one_kind"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    token_hash: Mapped[str] = mapped_column(String(64))  # the token itself is only in the browser
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Only for a phone: the one church that it may control, and how much.
+    church_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    role: Mapped[str | None] = mapped_column(String(16))
+    name: Mapped[str] = mapped_column(String(120))  # whose phone, or which browser
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    last_used_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class AccessEvent(Base):
+    """What happened with accounts, phones and backups, and who did it."""
+
+    __tablename__ = "access_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    who: Mapped[str] = mapped_column(String(120))
+    what: Mapped[str] = mapped_column(String(300))
+
+
+class LocalSetting(Base):
+    __tablename__ = "local_settings"
+
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[str] = mapped_column(String(200))
+
+
+LOCAL_TABLES = tuple(
+    model.__tablename__ for model in (User, Membership, SignIn, AccessEvent, LocalSetting)
+)

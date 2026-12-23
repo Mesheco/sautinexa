@@ -58,9 +58,12 @@ interface FieldProps {
   required?: boolean;
   defaultValue?: string;
   autoFocus?: boolean;
+  autoComplete?: string;
+  minLength?: number;
+  hint?: string;
 }
 
-export function Field({ label, required = true, type = "text", ...input }: FieldProps) {
+export function Field({ label, required = true, type = "text", hint, ...input }: FieldProps) {
   return (
     <label className="block">
       <span className="mb-1.5 block font-medium">
@@ -68,6 +71,7 @@ export function Field({ label, required = true, type = "text", ...input }: Field
         {!required && <span className="font-normal text-muted"> (optional)</span>}
       </span>
       <input className="field" type={type} required={required} maxLength={120} {...input} />
+      {hint && <span className="mt-1 block text-muted">{hint}</span>}
     </label>
   );
 }

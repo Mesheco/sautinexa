@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { screenAddress, type ScreenState } from "./api";
+import { getScreen, screenAddress, type ScreenState } from "./api";
 
 const TRY_AGAIN_MS = 1000;
 
 /**
  * Follows what is on a church's screen. If the connection drops, the last slide stays, so that the
- * congregation does not see an error, and it connects again by itself.
+ * congregation does not see an error, and it connects again by itself. Some phones refuse a live
+ * connection to a computer that no company vouches for, so over the Wi-Fi it also simply asks.
  */
 export function useScreen(churchId: string, view: "operator" | "projector" | "obs") {
   const [state, setState] = useState<ScreenState | null>(null);
@@ -25,8 +26,24 @@ export function useScreen(churchId: string, view: "operator" | "projector" | "ob
       };
       socket.onclose = () => {
         if (stopped) return;
-        setConnected(false);
-        timer = setTimeout(connect, TRY_AGAIN_MS);
+        const again = () => {
+          if (!stopped) timer = setTimeout(connect, TRY_AGAIN_MS);
+        };
+        if (location.protocol !== "https:") {
+          setConnected(false);
+          again();
+          return;
+        }
+        getScreen(churchId)
+          .then(
+            (found) => {
+              if (stopped) return;
+              setState(found);
+              setConnected(true);
+            },
+            () => !stopped && setConnected(false),
+          )
+          .then(again);
       };
     }
 

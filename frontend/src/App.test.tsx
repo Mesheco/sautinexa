@@ -6,18 +6,24 @@ import type {
   Backup,
   Bible,
   Church,
+  Campus,
   CloudState,
   Detection,
+  Person,
+  Phone,
   RecordDraft,
   ScreenState,
   SearchResult,
   Sermon,
   Service,
+  Session,
   SpeechModel,
   TranscriptLine,
 } from "./api";
 import { openMicrophone } from "./microphone";
 import { ProjectorPage } from "./ProjectorPage";
+import { RemotePage } from "./RemotePage";
+import { SessionGate } from "./session";
 
 vi.mock("./microphone", async (original) => ({
   ...(await original<typeof import("./microphone")>()),
@@ -48,6 +54,12 @@ let backups: Backup[];
 let backupCalls: string[];
 let restoreProblem: string;
 let speechModels: SpeechModel[];
+let session: Session;
+let people: Person[];
+let phones: Phone[];
+let campuses: Campus[];
+let wifi: boolean;
+let accessCalls: { url: string; method: string; data: unknown }[];
 let screenCalls: { url: string; method?: string; data: unknown }[];
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -60,12 +72,14 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
     return reply(
       {
         status: databaseReady ? "ok" : "error",
-        version: "0.9.0",
+        version: "0.10.0",
         database: { connected: true, up_to_date: databaseReady, revision: null },
       },
       databaseReady ? 200 : 503,
     );
 
+  if (url.startsWith("/api/session") || /\/(people|phones|network|access-events|campuses)/.test(url))
+    return access(url, options?.method ?? "GET", data);
   if (url === "/api/speech") return reply({ auto: modelsInstalled, en: modelsInstalled, sw: modelsInstalled });
   if (url.includes("/cloud")) {
     if (options?.method && options.method !== "GET") cloudCalls.push({ url, data });
@@ -132,6 +146,60 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
   const service = { id: `service-${services.length + 1}`, church_id: churchId, ...data };
   services = [service, ...services];
   return reply(service, 201);
+}
+
+const everything: Session = {
+  sign_in_on: false,
+  away: false,
+  signed_in: true,
+  name: "",
+  username: null,
+  owner: true,
+  churches: {},
+};
+
+const nobody: Session = { ...everything, sign_in_on: true, signed_in: false, owner: false };
+
+/** Signing in, people, phones and campuses. */
+function access(url: string, method: string, data: Record<string, string>) {
+  if (method !== "GET") accessCalls.push({ url, method, data });
+  if (url === "/api/session/phone") {
+    if (data.code !== "GOODCODE") return reply({ detail: "This code was used already." }, 409);
+    session = { ...nobody, away: true, signed_in: true, name: "Amani", churches: { c1: "remote" } };
+  } else if (url === "/api/session/owner") {
+    session = { ...everything, sign_in_on: true, name: data.name, username: data.username };
+  } else if (url === "/api/session" && method === "DELETE") {
+    session = nobody;
+  } else if (url === "/api/session" && method === "PUT") {
+    if (data.password !== "right") return reply({ detail: "The password is not right." }, 401);
+    session = { ...nobody, signed_in: true, name: "Grace", username: "grace", churches: { c1: "operator" } };
+  }
+  if (url.startsWith("/api/session")) return reply(session);
+  if (url === "/api/network") {
+    if (data) wifi = Boolean(data.on);
+    return reply({ on: wifi, problem: "", addresses: ["https://192.168.1.5:8443"] });
+  }
+  if (url.endsWith("/phones")) {
+    if (method === "GET") return reply(phones);
+    return reply({
+      code: "GOOD-CODE",
+      expires_at: "2026-12-27T06:05:00Z",
+      links: [{ address: "https://192.168.1.5:8443/remote", square: "data:image/svg+xml,x" }],
+    });
+  }
+  if (url.endsWith("/people")) {
+    if (method === "PUT")
+      people = [
+        ...people,
+        { ...data, id: "p2", you: false, can_set_password: true } as unknown as Person,
+      ];
+    return reply(method === "PUT" ? people.at(-1) : people);
+  }
+  if (url.endsWith("/campuses")) {
+    if (method === "POST") campuses = [...campuses, { id: "k1", ...data } as unknown as Campus];
+    return reply(method === "POST" ? campuses.at(-1) : campuses);
+  }
+  return new Response(null, { status: 204 });
 }
 
 const backupOf = (kind: Backup["kind"]): Backup => ({
@@ -244,6 +312,12 @@ const closeMicrophone = vi.fn();
 let microphone: Parameters<typeof openMicrophone>[1];
 
 beforeEach(() => {
+  session = everything;
+  people = [];
+  phones = [];
+  campuses = [];
+  wifi = true;
+  accessCalls = [];
   savedLines = [];
   bibles = [bible("KJV", "King James Version"), bible("WEB", "World English Bible")];
   detections = [];
@@ -297,6 +371,7 @@ const noChoice = { english_bible: null, kiswahili_bible: null };
 const sunday = (id: string, churchId: string, name: string): Service => ({
   id,
   church_id: churchId,
+  campus_id: null,
   name,
   starts_at: "2026-12-27T06:00:00Z",
 });
@@ -1056,4 +1131,182 @@ test("only the changed part of a record is sent", async () => {
   await user.click(button("Live service"));
   await vi.waitFor(() => expect(savedRecord.title).toBe("Neema"));
   expect(savedRecord.preacher).toBe("Pastor Amani");
+});
+
+const neema: Church = { id: "c1", name: "Neema Chapel", location: null, ...noChoice };
+
+test("somebody who is not signed in sees only the sign-in page", async () => {
+  const user = userEvent.setup();
+  session = nobody;
+  churches = [neema];
+  services = [sunday("s1", "c1", "Morning")];
+  render(<App />);
+
+  await user.type(await screen.findByLabelText("User name"), "grace");
+  await user.type(screen.getByLabelText("Password"), "wrong");
+  await user.click(button("Sign in"));
+  expect((await screen.findByRole("alert")).textContent).toContain("not right");
+  expect(screen.queryByText("Neema Chapel")).toBeNull();
+
+  await user.clear(screen.getByLabelText("Password"));
+  await user.type(screen.getByLabelText("Password"), "right");
+  await user.click(button("Sign in"));
+  expect(await screen.findByRole("heading", { name: "Morning" })).toBeTruthy();
+});
+
+test("an operator does not see what only others may do", async () => {
+  session = { ...nobody, signed_in: true, name: "Grace", churches: { c1: "operator" } };
+  const user = await openService();
+  expect(screen.queryByRole("button", { name: "Add church" })).toBeNull();
+  await user.click(button("Settings"));
+  expect(await screen.findByRole("region", { name: "Phones and other computers" })).toBeTruthy();
+  for (const name of ["People", "Church and campuses", "Backups", "Speech models"])
+    expect(screen.queryByRole("region", { name })).toBeNull();
+});
+
+test("when the backend forgets this browser, it asks to sign in again", async () => {
+  session = { ...nobody, signed_in: true, name: "Grace", churches: { c1: "operator" } };
+  await openService();
+  session = nobody;
+  act(() => void window.dispatchEvent(new Event("sautinexa.signed-out")));
+  expect(await screen.findByLabelText("User name")).toBeTruthy();
+});
+
+test("the first account turns sign-in on, and then people can be added", async () => {
+  const user = await openService();
+  await user.click(button("Settings"));
+  await user.click(await screen.findByRole("button", { name: /Make the owner/ }));
+  await user.type(screen.getByLabelText("Your name"), "Lyn");
+  await user.type(screen.getByLabelText(/^User name/), "lyn");
+  await user.type(screen.getByLabelText(/^Password/), "mlima-kenya-5199");
+  await user.type(screen.getByLabelText("The same password again"), "mlima-kenya-5198");
+  await user.click(button("Turn sign-in on"));
+  expect((await screen.findByRole("alert")).textContent).toContain("different");
+  expect(accessCalls).toEqual([]);
+  await user.type(screen.getByLabelText("The same password again"), "{Backspace}9");
+  await user.click(button("Turn sign-in on"));
+
+  await user.click(await screen.findByRole("button", { name: "Add a person" }));
+  await user.type(screen.getByLabelText("Name"), "Grace");
+  await user.type(screen.getByLabelText(/^User name/), "grace");
+  await user.type(screen.getByLabelText(/^First password/), "ziwa-victoria-1");
+  await user.click(button("Add person"));
+  const list = await screen.findByRole("list", { name: "People" });
+  expect(await within(list).findByText("Grace")).toBeTruthy();
+  expect(accessCalls.at(-1)?.data).toMatchObject({ username: "grace", role: "operator" });
+});
+
+test("a phone is connected with a square to scan", async () => {
+  session = { ...everything, sign_in_on: true, name: "Lyn", username: "lyn" };
+  const user = await openService();
+  await user.click(button("Settings"));
+  await user.click(await screen.findByRole("button", { name: "Connect a phone" }));
+  await user.type(screen.getByLabelText("Whose phone is it?"), "Amani");
+  await user.click(button("Show the code"));
+  expect(await screen.findByRole("img", { name: "Square code to scan" })).toBeTruthy();
+  expect(screen.getByText("GOOD-CODE")).toBeTruthy();
+
+  phones = [{ id: "f1", name: "Amani", role: "remote", created_at: "2026-12-27T06:00:00Z" }];
+  expect(
+    await screen.findByText("The phone of Amani is connected.", {}, { timeout: 5000 }),
+  ).toBeTruthy();
+}, 10_000);
+
+test("a campus can be added and chosen for a service", async () => {
+  const user = await openService();
+  await user.click(button("Settings"));
+  await user.click(await screen.findByRole("button", { name: "Add campus" }));
+  await user.type(screen.getByLabelText("Campus name"), "Westlands");
+  await user.click(button("Save"));
+  expect(await screen.findByText("Westlands")).toBeTruthy();
+  await user.click(button("Back"));
+  await user.click(await screen.findByRole("button", { name: "New service" }));
+  await user.type(screen.getByLabelText("Service name"), "Third");
+  await user.selectOptions(await screen.findByLabelText("Campus"), "k1");
+  await user.click(button("Save service"));
+  await screen.findByRole("heading", { name: "Third" });
+  expect(services[0].campus_id).toBe("k1");
+});
+
+test("over the Wi-Fi the dashboard cannot listen or reach what belongs to the computer", async () => {
+  session = { ...everything, sign_in_on: true, away: true, name: "Lyn", username: "lyn" };
+  savedLines = [line("l1", "Welcome.")];
+  const user = await openService();
+  expect(await screen.findByText("Welcome.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Start listening" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Open projector window" })).toBeNull();
+  await user.click(button("Settings"));
+  expect(await screen.findByRole("region", { name: "People" })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Backups" })).toBeNull();
+});
+
+const onScreen: ScreenState = {
+  version: 7,
+  slide: {
+    service_id: "s1",
+    detection_id: "d1",
+    label: "Romans 8:28",
+    language: "en",
+    translation: "KJV",
+    translation_name: "King James Version",
+    pieces: [{ verse: 28, text: "And we know" }],
+    page: 1,
+    pages: 1,
+    previous: "Romans 8:27",
+    next: "Romans 8:29",
+  },
+  hidden: false,
+  style: { theme: "night", font: "clean", text_size: "large", logo: null, background: null },
+  projectors: 1,
+  obs: 0,
+};
+
+async function openRemote(hash = "") {
+  churches = [neema];
+  services = [sunday("s1", "c1", "Morning")];
+  history.replaceState(null, "", `/remote${hash}`);
+  render(
+    <SessionGate phone>
+      <RemotePage />
+    </SessionGate>,
+  );
+  return userEvent.setup();
+}
+
+test("a scanned code connects the phone, and its buttons change the slide", async () => {
+  session = nobody;
+  detections = [
+    { ...romans, status: "approved" },
+    { ...romans, id: "d2", label: "John 3:16", status: "approved" },
+  ];
+  const user = await openRemote("#GOODCODE");
+  (await projector()).says(onScreen);
+  expect(location.hash).toBe("");
+  expect(accessCalls.filter((call) => call.url === "/api/session/phone")).toHaveLength(1);
+
+  await user.click(button("Next slide"));
+  expect(screenCalls.at(-1)?.data).toEqual({ action: "next", version: 7 });
+  await user.click(await screen.findByRole("button", { name: "Project John 3:16" }));
+  expect(screenCalls.at(-1)?.url).toBe("/api/churches/c1/services/s1/scripture/d2/projection");
+  expect(screen.queryByRole("button", { name: /Undo/ })).toBeNull();
+  expect(screen.queryByLabelText("Add a passage")).toBeNull();
+});
+
+test("an old code is explained, and another can be typed", async () => {
+  session = nobody;
+  const user = await openRemote("#OLDCODE");
+  expect((await screen.findByRole("alert")).textContent).toContain("used already");
+  await user.type(screen.getByLabelText("Code"), "GOODCODE");
+  await user.click(button("Connect"));
+  expect(await screen.findByRole("heading", { name: "Neema Chapel" })).toBeTruthy();
+});
+
+test("a phone that may approve can approve and project in one press", async () => {
+  session = { ...nobody, away: true, signed_in: true, name: "Amani", churches: { c1: "approver" } };
+  detections = [{ ...romans, certain: true }];
+  const user = await openRemote();
+  (await projector()).says({ ...onScreen, slide: null });
+  await user.click(await screen.findByRole("button", { name: "Approve and project" }));
+  await vi.waitFor(() => expect(screenCalls.at(-1)?.url).toContain("/d1/projection"));
+  expect(detections[0].status).toBe("approved");
 });

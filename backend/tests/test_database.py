@@ -67,3 +67,24 @@ def test_older_lines_get_the_language_of_their_session(database_url):
     with build_engine(database_url).connect() as new:
         query = "SELECT text, language, language_confidence FROM transcript_segments ORDER BY id"
         assert new.execute(text(query)).all() == [("karibuni", "sw", None), ("Welcome", "en", None)]
+
+
+def test_services_with_transcripts_survive_the_update_from_0_9(database_url):
+    config = alembic_config(database_url)
+    command.upgrade(config, "0007")
+    now = "'2026-12-22 09:00:00'"
+    church, service, session = (uuid.uuid4().hex for _ in range(3))
+    with build_engine(database_url).begin() as old:
+        for statement in (
+            f"INSERT INTO churches (id, name, created_at) VALUES ('{church}', 'Neema', {now})",
+            "INSERT INTO services (id, church_id, name, starts_at, created_at) "
+            f"VALUES ('{service}', '{church}', 'Ibada', {now}, {now})",
+            "INSERT INTO audio_sessions (id, service_id, language, model, started_at) "
+            f"VALUES ('{session}', '{service}', 'sw', 'omnilingual', {now})",
+        ):
+            old.execute(text(statement))
+    command.upgrade(config, "head")
+    with Session(build_engine(database_url)) as new:
+        kept = new.query(Service).one()
+        assert (kept.name, kept.campus_id) == ("Ibada", None)
+        assert new.execute(text("SELECT count(*) FROM audio_sessions")).scalar() == 1

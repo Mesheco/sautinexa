@@ -74,9 +74,11 @@ interface Props {
   listening: boolean;
   /** Records on this computer changed, so the other pages are out of date. */
   onReceived: () => void;
+  /** Only the owner, at this computer, connects and disconnects. */
+  owner: boolean;
 }
 
-export function CloudPanel({ church, listening, onReceived }: Props) {
+export function CloudPanel({ church, listening, onReceived, owner }: Props) {
   const [cloud, setCloud] = useState<CloudState | null>(null);
   const [form, setForm] = useState<"set-up" | "join" | "disconnect" | null>(null);
   const [offerNewCode, setOfferNewCode] = useState(false);
@@ -219,12 +221,12 @@ export function CloudPanel({ church, listening, onReceived }: Props) {
               <RefreshCw size={15} aria-hidden /> {state === "on" ? "Sync now" : "Connect again"}
             </button>
           )}
-          {church && state === "on" && (
+          {owner && church && state === "on" && (
             <button className="button-quiet" disabled={working} onClick={() => showCode(church)}>
               Connect another computer
             </button>
           )}
-          {church && state === "off" && (
+          {owner && church && state === "off" && (
             <button
               className="button-quiet"
               disabled={working || listening}
@@ -233,14 +235,16 @@ export function CloudPanel({ church, listening, onReceived }: Props) {
               <Cloud size={15} aria-hidden /> Put this church online
             </button>
           )}
-          <button
-            className="button-quiet"
-            disabled={working || listening}
-            onClick={() => setForm("join")}
-          >
-            I have a connection code
-          </button>
-          {church && state !== "off" && (
+          {owner && (
+            <button
+              className="button-quiet"
+              disabled={working || listening}
+              onClick={() => setForm("join")}
+            >
+              I have a connection code
+            </button>
+          )}
+          {owner && church && state !== "off" && (
             <button
               className="button-quiet"
               disabled={working}

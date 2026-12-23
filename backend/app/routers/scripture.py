@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.access.rules import CurrentVisitor
 from app.models import (
     BibleTranslation,
     Church,
@@ -210,13 +211,19 @@ def search_bibles(
 
 
 @router.get(f"{SERVICE}/scripture")
-def list_detections(service: CurrentService, session: DbSession) -> list[DetectionRead]:
+def list_detections(
+    service: CurrentService, visitor: CurrentVisitor, session: DbSession
+) -> list[DetectionRead]:
     query = (
         select(ScriptureDetection)
         .where(ScriptureDetection.service_id == service.id)
         .order_by(ScriptureDetection.created_at)
     )
-    return [to_read(session, detection) for detection in session.scalars(query)]
+    if visitor.may("approver", service.church_id):
+        return [to_read(session, detection) for detection in session.scalars(query)]
+    # A phone that only changes slides does not get the preacher's words.
+    approved = session.scalars(query.where(ScriptureDetection.status == "approved"))
+    return [to_read(session, one).model_copy(update={"heard": "", "note": ""}) for one in approved]
 
 
 @router.post(f"{SERVICE}/scripture", status_code=201)

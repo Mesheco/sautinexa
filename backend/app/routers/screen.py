@@ -3,21 +3,22 @@
 import asyncio
 import hashlib
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, WebSocket
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.access.rules import allowed, from_our_page, look_up
 from app.models import Church, ChurchImage, ChurchStyle, ScriptureDetection
 from app.presentation.stage import DEFAULT_STYLE, Stage, StageError, View, Watcher
 from app.routers.churches import CurrentChurch, DbSession
 from app.routers.scripture import SERVICE, get_detection
-from app.routers.transcripts import DASHBOARDS
 from app.schemas import ScreenChange, StyleChange
 
 router = APIRouter(prefix="/api", tags=["screen"])
 SCREEN = "/churches/{church_id}/screen"
+CHECK_AGAIN_SECONDS = 5
 MAX_IMAGE_BYTES = 10_000_000
 ImageKind = Literal["logo", "background"]
 
@@ -41,6 +42,12 @@ def project(
         stage.show(detection)
     except StageError as error:
         raise HTTPException(409, str(error)) from error
+
+
+@router.get(SCREEN)
+def read_screen(stage: CurrentStage) -> dict[str, Any]:
+    """For a phone whose browser refuses the live connection."""
+    return stage.state()
 
 
 @router.patch(SCREEN, status_code=204)
@@ -139,7 +146,7 @@ def read_image_file(kind: ImageKind, church: CurrentChurch, session: DbSession) 
 @router.websocket(f"{SCREEN}/live")
 async def watch_screen(websocket: WebSocket, church_id: uuid.UUID, view: View) -> None:
     """Sends the screen when a page opens, and again after every change. It accepts no commands."""
-    if websocket.headers.get("origin") not in DASHBOARDS:
+    if not from_our_page(websocket):
         await websocket.close(1008)
         return
     stage = await run_in_threadpool(find_stage, websocket, church_id)
@@ -149,12 +156,22 @@ async def watch_screen(websocket: WebSocket, church_id: uuid.UUID, view: View) -
     await websocket.accept()
     watcher = stage.watch(view)
     sender = asyncio.create_task(send_states(websocket, watcher))
+    receiving = asyncio.create_task(until_closed(websocket))
     try:
-        while (await websocket.receive())["type"] != "websocket.disconnect":
-            pass
+        while not (await asyncio.wait({receiving}, timeout=CHECK_AGAIN_SECONDS))[0]:
+            # A phone may have been disconnected, or a person removed, in the meantime.
+            if await run_in_threadpool(lambda: allowed(websocket, look_up(websocket))):
+                await websocket.close(1008)
+                break
     finally:
+        receiving.cancel()
         sender.cancel()
         stage.leave(watcher)
+
+
+async def until_closed(websocket: WebSocket) -> None:
+    while (await websocket.receive())["type"] != "websocket.disconnect":
+        pass
 
 
 def find_stage(websocket: WebSocket, church_id: uuid.UUID) -> Stage | None:

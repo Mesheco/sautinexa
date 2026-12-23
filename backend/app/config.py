@@ -5,7 +5,7 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "0.9.0"
+APP_VERSION = "0.10.0"
 
 
 class Settings(BaseSettings):
@@ -21,3 +21,7 @@ class Settings(BaseSettings):
     backups_dir: Path = Path.home() / "SautiNexa Backups"
     # The Bibles that come with SautiNexa. bibles.json lists them.
     bibles_dir: Path = BACKEND_DIR / "app" / "scripture" / "bibles"
+    # Where phones and other computers on the same Wi-Fi connect, when you allow it in Settings.
+    network_port: int = 8443
+    # The dashboard as setup.ps1 builds it, for those phones and computers.
+    dashboard_dir: Path = BACKEND_DIR.parent / "frontend" / "dist"

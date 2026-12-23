@@ -20,7 +20,7 @@ from urllib.parse import unquote, urlsplit
 from pg8000.exceptions import DatabaseError, InterfaceError
 from pg8000.native import Connection
 
-FORMAT = 1  # goes up when an older SautiNexa could no longer read the online copy
+FORMAT = 2  # goes up when an older SautiNexa could no longer read the online copy
 PREFIX = "SAUTINEXA1-"
 BATCH_BYTES = 1_500_000
 TIMEOUT_SECONDS = 30
@@ -233,6 +233,13 @@ class OnlineCopy:
             )
         if found[0][0] > FORMAT:
             raise CloudError("Another computer has a newer SautiNexa. Update this one first.")
+        if found[0][0] < FORMAT:
+            # An older SautiNexa would lose what this one adds, such as campuses.
+            database.run(
+                "UPDATE sautinexa.churches SET format = :format WHERE church_id = :church",
+                format=FORMAT,
+                church=church_id,
+            )
         self.last_seq: int = found[0][1]
 
     def changes(self, after: int) -> list[Change]:

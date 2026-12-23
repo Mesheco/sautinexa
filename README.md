@@ -3,29 +3,30 @@
 SautiNexa will listen to a live sermon, find the Bible references, and let an operator approve
 each verse before it is projected.
 
-This is version 0.9.0. You can set up churches and services, listen to a microphone or mixer, and
+This is version 0.10.0. You can set up churches and services, listen to a microphone or mixer, and
 read and save a live transcript in English and Kiswahili. It finds the Bible passages that the
 speaker names or quotes, shows their exact text for you to approve, and projects what you choose.
 Afterwards, it keeps a record of each sermon, which you can search and save as a Word or PDF file.
 It also backs up your records, and can put a backup back.
 If you want, it keeps a church the same on several computers.
+People can have their own accounts, and a phone on the same Wi-Fi can be the remote control.
 
 ## Update from an earlier version
 
 This keeps your churches and services. Do the steps in order, and stop if you see red text.
 
-**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.9.0.zip` to your
+**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.10.0.zip` to your
 Downloads folder, and do not open or extract it.
 
 **2. Put the new files over the old ones.** The zip contains no database, so your data stays.
 
 ```powershell
-Expand-Archive "$HOME\Downloads\sautinexa-0.9.0.zip" C:\Projects -Force
+Expand-Archive "$HOME\Downloads\sautinexa-0.10.0.zip" C:\Projects -Force
 ```
 
 It shows no message when it works.
 
-**3. Install the new parts.** Do not skip this step. From 0.7.0 or 0.8.0 it is a small download. From an
+**3. Install the new parts.** Do not skip this step. From 0.7.0 or later it is a small download. From an
 older version it also gets the English speech model, about 480 MB. If the internet drops, run it
 again and it continues.
 
@@ -45,7 +46,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\start.ps1
 ```
 
-The bottom right corner of the dashboard should say Version 0.9.0.
+The bottom right corner of the dashboard should say Version 0.10.0.
 
 ## Listen to a service
 
@@ -168,6 +169,75 @@ Windows often copies Documents to OneDrive. To choose another folder, see `backe
 .\scripts\restore.ps1
 ```
 
+## People and sign-in
+
+This is off until you turn it on. Until then, anybody at the computer can open everything, as before.
+
+1. Open **Settings**. Under **People and phones**, press **Make the owner's account**.
+2. Type your name, a user name, and a password of at least 10 letters or numbers. Write it down.
+3. Press **Turn sign-in on**. You are now the owner, and SautiNexa asks everybody to sign in.
+
+Under **People**, press **Add a person** for each helper, and give them their first password yourself.
+
+| Role | What they can do |
+| --- | --- |
+| Owner | Everything, for every church. Only the owner adds churches, turns the phone connection on or off, connects cloud sync, restores backups and changes speech models |
+| Administrator | Everything in their own church, also its name, campuses and people |
+| Operator | Runs services, projects, writes sermon records, and connects phones |
+
+A person sees only the churches to which you added them. The projector window and OBS need no
+sign-in on this computer. A browser on this computer stays signed in for 30 days after its last use, and
+one on another computer for a day. On a shared computer, press **Sign out** when you finish.
+
+Accounts belong to this computer. They are not in backups or cloud sync, so make them again on another
+computer.
+
+**If the owner forgets the password,** run this on the church computer:
+
+```powershell
+.\scripts\reset-password.ps1
+```
+
+## Use a phone as the remote control
+
+The phone and the computer must be on the same Wi-Fi. It needs no internet and no app. The Wi-Fi must
+let devices see each other, which some guest networks do not.
+
+**1. Let phones through the Windows firewall.** You do this once. Windows asks for permission.
+
+```powershell
+cd C:\Projects\sautinexa
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\allow-phones.ps1
+```
+
+It should say `Phones on the same Wi-Fi can now reach SautiNexa.`
+
+**2. Turn it on.** In **Settings**, under **Phones and other computers**, press **Allow phones on this
+Wi-Fi**. If Windows asks about Python, choose **Allow**.
+
+**3. Connect the phone.** Press **Connect a phone**, type whose phone it is, and choose what it may do.
+Scan the square with the phone's camera and press the link.
+
+**4. Accept the certificate.** The first time, Chrome says "Your connection is not private". The
+connection is encrypted, but this computer made its own certificate, and no company vouches for it.
+Press **Advanced**, then **Proceed**. Do this only when you have just scanned the square from your own
+computer. Chrome can ask again after some days.
+
+The phone then shows the approved passages, and large buttons for the slides. A phone that may also
+approve sees the passages that are waiting. If a phone is lost, press **Disconnect** beside its name.
+
+**From another computer** on the same Wi-Fi, open the address in that panel and sign in with an account.
+You can prepare services, write sermon records and manage people there. Listening, backups, speech
+models and connecting cloud sync stay on the church computer.
+
+None of this can be reached from the internet. Do not open port 8443 on your router.
+
+## Campuses
+
+If the church meets in more than one place, open **Settings** and press **Add campus**. You can then
+choose a campus for each service. The pencil beside a service's name changes its name, time or campus.
+
 ## Cloud sync
 
 You need this only to use the same church on more than one computer. It is off until you turn it on.
@@ -206,6 +276,9 @@ every half hour. It waits while you are listening. Without internet, everything 
 
 If you lose a computer, press Disconnect, then Put this church online with the line from Neon, and
 **Make a new code**. The old code stops at once on every computer.
+
+All computers of a church need the same version of SautiNexa. After 0.10.0 has synced, an older one
+stops syncing and asks you to update it.
 
 After you restore a backup, sync is paused, so that it cannot undo the restore. Press **Connect again**
 when you are ready. Records that are only online then come back, and lines that were deleted stay deleted.
@@ -289,6 +362,7 @@ The last line should be `All checks passed.` Tests use a temporary database, not
 | `backend/app/scripture/` | Finds references and quotations, and checks that they exist |
 | `backend/app/presentation/` | Divides passages into slides, and keeps what is on the screen |
 | `backend/app/cloud/` | Cloud sync: the online copy, comparing, and joining changes |
+| `backend/app/access/` | Accounts, who may do what, and the connection for phones |
 | `backend/app/backup.py` | Makes, checks and restores backups |
 | `backend/app/sermons/` | Key points, topics, search, and the Word and PDF files |
 | `backend/app/scripture/bibles/` | The Bible texts, and `bibles.json` with their licences |
@@ -297,12 +371,13 @@ The last line should be `All checks passed.` Tests use a temporary database, not
 | `backend/migrations/` | The history of changes to the database tables |
 | `backend/tests/` | Backend tests |
 | `backend/data/sautinexa.db` | Your data. Created by setup, and never sent to Git |
+| `backend/data/wifi-certificate.pem` | The certificate for phones. Secret, never in a backup or in Git |
 | `backend/data/cloud-connections.json` | The codes for cloud sync. Secret, never in a backup or in Git |
 | `frontend/src/` | The React dashboard and its tests |
 | `scripts/` | The PowerShell commands above |
 | `docs/architecture.md` | How the parts fit together, and why |
 | `docs/bible-versions.md` | Which Bibles are included, and how to get permission for others |
-| `docs/phase-1-report.md` to `docs/phase-7-report.md` | What was built and tested in each phase |
+| `docs/phase-1-report.md` to `docs/phase-8-report.md` | What was built and tested in each phase |
 
 With SautiNexa running, http://127.0.0.1:8000/docs lists every backend address and lets you try it.
 That page needs internet, because it loads its design from another website.

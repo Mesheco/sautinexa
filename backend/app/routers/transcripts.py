@@ -11,6 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.access.rules import from_our_page
 from app.models import AudioSession, ScriptureDetection, Service, TranscriptSegment, utc_now
 from app.routers.churches import CurrentService, DbSession
 from app.routers.scripture import last_place, save_found, to_read
@@ -23,9 +24,6 @@ from app.speech.listening import Listening
 router = APIRouter(prefix="/api", tags=["transcripts"])
 logger = logging.getLogger(__name__)
 SERVICE = "/churches/{church_id}/services/{service_id}"
-
-# Browsers let any website open a WebSocket to this computer, so check who is asking.
-DASHBOARDS = {"http://127.0.0.1:5173", "http://localhost:5173"}
 
 
 def to_line(segment: TranscriptSegment, audio: AudioSession) -> TranscriptLine:
@@ -83,7 +81,7 @@ async def listen(
     SautiNexa answers with JSON messages: ready, status, line, scripture, left_out, done or
     error.
     """
-    if websocket.headers.get("origin") not in DASHBOARDS:
+    if not from_our_page(websocket):
         await websocket.close(1008)
         return
     await websocket.accept()

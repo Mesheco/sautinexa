@@ -9,11 +9,74 @@ export interface Church {
   kiswahili_bible: string | null;
 }
 
+/** One of the places where a church meets. */
+export interface Campus {
+  id: string;
+  name: string;
+  location: string | null;
+}
+
 export interface Service {
   id: string;
   church_id: string;
+  campus_id: string | null;
   name: string;
   starts_at: string;
+}
+
+/** Each may do everything that the ones before it may do. */
+export const LEVELS = ["remote", "approver", "operator", "admin", "owner"] as const;
+export type Level = (typeof LEVELS)[number];
+export type Role = "admin" | "operator";
+export type PhoneRole = "remote" | "approver";
+
+/** Who uses this browser. */
+export interface Session {
+  /** False until the owner makes the first account. Then everybody at this computer may do all. */
+  sign_in_on: boolean;
+  /** The page came over the Wi-Fi, and not from the church computer itself. */
+  away: boolean;
+  signed_in: boolean;
+  name: string;
+  /** Null for a phone that was connected with a code. */
+  username: string | null;
+  owner: boolean;
+  churches: Record<string, Level>;
+}
+
+export interface Person {
+  id: string;
+  name: string;
+  username: string;
+  role: Role | "owner";
+  you: boolean;
+  can_set_password: boolean;
+}
+
+export interface Phone {
+  id: string;
+  name: string;
+  role: PhoneRole;
+  created_at: string;
+}
+
+export interface PhoneCode {
+  code: string;
+  expires_at: string;
+  /** The picture to scan, for each network of this computer. The likeliest is first. */
+  links: { address: string; square: string }[];
+}
+
+export interface Network {
+  on: boolean;
+  problem: string;
+  addresses: string[];
+}
+
+export interface AccessEvent {
+  at: string;
+  who: string;
+  what: string;
 }
 
 export interface Health {
@@ -221,6 +284,9 @@ export class Refusal extends Error {
   }
 }
 
+/** Sent to the window when the backend no longer knows this browser. */
+export const SIGNED_OUT = "sautinexa.signed-out";
+
 async function request<T>(
   path: string,
   body?: unknown,
@@ -237,6 +303,8 @@ async function request<T>(
   if (response?.ok) return response.json();
 
   const problem = await response?.json().catch(() => null);
+  if (response?.status === 401 && !path.startsWith("/session"))
+    window.dispatchEvent(new Event(SIGNED_OUT));
   if (response && typeof problem?.detail === "string")
     throw new Refusal(problem.detail, response.status);
   throw new Error(
@@ -263,11 +331,38 @@ export const createChurch = (name: string, location: string) =>
 export const listServices = (churchId: string) =>
   request<Service[]>(`/churches/${churchId}/services`);
 
-export const createService = (churchId: string, name: string, startsAt: Date) =>
-  request<Service>(`/churches/${churchId}/services`, { name, starts_at: startsAt.toISOString() });
+export interface ServiceDraft {
+  name: string;
+  starts_at: string;
+  campus_id: string | null;
+}
+
+export const createService = (churchId: string, draft: ServiceDraft) =>
+  request<Service>(`/churches/${churchId}/services`, draft);
 
 const servicePath = (service: Service) =>
   `/churches/${service.church_id}/services/${service.id}`;
+
+export const changeService = (service: Service, draft: ServiceDraft) =>
+  request<Service>(servicePath(service), draft, "PATCH");
+
+export const changeChurch = (church: Church, name: string, location: string) =>
+  request<Church>(`/churches/${church.id}`, { name, location: location.trim() || null }, "PATCH");
+
+const campusPath = (churchId: string) => `/churches/${churchId}/campuses`;
+
+export const listCampuses = (churchId: string) => request<Campus[]>(campusPath(churchId));
+
+/** Adds a campus, or changes the one with this identity. */
+export const saveCampus = (churchId: string, name: string, location: string, id?: string) =>
+  request<Campus>(
+    campusPath(churchId) + (id ? `/${id}` : ""),
+    { name, location: location.trim() || null },
+    id ? "PATCH" : "POST",
+  );
+
+export const deleteCampus = (churchId: string, campus: Campus) =>
+  request<void>(`${campusPath(churchId)}/${campus.id}`, undefined, "DELETE");
 
 export const getSpeechStatus = () => request<SpeechStatus>("/speech");
 
@@ -306,11 +401,16 @@ export const decide = (service: Service, detection: Detection, status: Decision)
     "PATCH",
   );
 
+const socketOrigin = () =>
+  `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
+
 /** Where live audio is sent. */
 export const listenAddress = (service: Service, language: Listen) =>
-  `ws://${location.host}/api${servicePath(service)}/listen?language=${language}`;
+  `${socketOrigin()}/api${servicePath(service)}/listen?language=${language}`;
 
 const screenPath = (churchId: string) => `/churches/${churchId}/screen`;
+
+export const getScreen = (churchId: string) => request<ScreenState>(screenPath(churchId));
 
 /** Puts an approved passage on the projector. */
 export const project = (service: Service, detection: Detection) =>
@@ -340,7 +440,7 @@ export const imageAddress = (churchId: string, kind: ImageKind, version: string)
 
 /** Where a page follows the screen. */
 export const screenAddress = (churchId: string, view: "operator" | "projector" | "obs") =>
-  `ws://${location.host}/api${screenPath(churchId)}/live?view=${view}`;
+  `${socketOrigin()}/api${screenPath(churchId)}/live?view=${view}`;
 
 /** The page for the projector window, or for OBS. */
 export const projectorAddress = (churchId: string, view: "projector" | "obs") =>
@@ -414,3 +514,53 @@ export const disconnectCloud = (church: Church, deleteCopy: boolean) =>
     undefined,
     "DELETE",
   );
+
+export const getSession = () => request<Session>("/session");
+
+export const signIn = (username: string, password: string) =>
+  request<Session>("/session", { username, password }, "PUT");
+
+export const signOut = () => request<Session>("/session", undefined, "DELETE");
+
+/** The first account. It turns sign-in on. */
+export const makeOwner = (name: string, username: string, password: string) =>
+  request<Session>("/session/owner", { name, username, password }, "PUT");
+
+export const changePassword = (current: string, password: string) =>
+  request<void>("/session/password", { current, new: password }, "PUT");
+
+export const connectPhone = (code: string) => request<Session>("/session/phone", { code }, "PUT");
+
+const peoplePath = (church: Church) => `/churches/${church.id}/people`;
+
+export const listPeople = (church: Church) => request<Person[]>(peoplePath(church));
+
+export const addPerson = (
+  church: Church,
+  person: { name: string; username: string; password: string | null; role: Role },
+) => request<Person>(peoplePath(church), person, "PUT");
+
+export const changePerson = (
+  church: Church,
+  person: Person,
+  change: { role?: Role; password?: string },
+) => request<Person>(`${peoplePath(church)}/${person.id}`, change, "PATCH");
+
+export const removePerson = (church: Church, person: Person) =>
+  request<void>(`${peoplePath(church)}/${person.id}`, undefined, "DELETE");
+
+const phonesPath = (church: Church) => `/churches/${church.id}/phones`;
+
+export const listPhones = (church: Church) => request<Phone[]>(phonesPath(church));
+
+export const invitePhone = (church: Church, name: string, role: PhoneRole) =>
+  request<PhoneCode>(phonesPath(church), { name, role }, "PUT");
+
+export const disconnectPhone = (church: Church, phone: Phone) =>
+  request<void>(`${phonesPath(church)}/${phone.id}`, undefined, "DELETE");
+
+export const getNetwork = () => request<Network>("/network");
+
+export const changeNetwork = (on: boolean) => request<Network>("/network", { on }, "PUT");
+
+export const listAccessEvents = () => request<AccessEvent[]>("/access-events");

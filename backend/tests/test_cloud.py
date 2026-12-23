@@ -472,3 +472,64 @@ class TestSeparation:
         with pytest.raises(CloudError, match="must be owner"):
             with self.database(first) as database:
                 database.run("DROP POLICY own_church ON sautinexa.records")
+
+
+def campuses(computer):
+    return f"/api/churches/{computer.church}/campuses"
+
+
+def put_on_campus(computer, campus_id):
+    data = {"name": "Ibada", "starts_at": "2026-12-27T09:00:00+03:00", "campus_id": campus_id}
+    assert computer.client.patch(computer.service, json=data).status_code == 200
+
+
+def campus_of(computer):
+    services = computer.client.get(f"/api/churches/{computer.church}/services").json()
+    return next(s["campus_id"] for s in services if computer.service.endswith(s["id"]))
+
+
+def test_campuses_reach_the_other_computer(first, second):
+    made = first.client.post(campuses(first), json={"name": "Westlands"}).json()
+    put_on_campus(first, made["id"])
+    first.sync()
+    second.sync()
+    assert second.client.get(campuses(second)).json() == [made]
+    assert campus_of(second) == made["id"]
+
+    second.client.delete(f"{campuses(second)}/{made['id']}")
+    second.sync()
+    first.sync()
+    assert first.client.get(campuses(first)).json() == [] and campus_of(first) is None
+    assert first.sync()["message"] == second.sync()["message"]  # nothing goes back and forth
+
+
+def test_an_online_copy_from_before_campuses_is_updated(first, new_computer, cloud):
+    """As after an update from 0.9.0: neither the online copy nor what was agreed has campuses."""
+    if not isinstance(cloud, FakeCloud):
+        pytest.skip("This changes the online copy by hand")
+    online = cloud.churches[uuid.UUID(first.church)]["rows"]
+    for key, (seq, data, device) in online.items():
+        if key[0] == "service":
+            online[key] = (seq, data.replace('"campus_id": null, ', ""), device)
+            assert "campus_id" not in online[key][1]
+    with first.app.state.engine.begin() as database:
+        database.exec_driver_sql(
+            "UPDATE sync_rows SET data = json_remove(data, '$.campus_id') WHERE kind = 'service'"
+        )
+    late = new_computer("late")
+    join(late, first)
+    assert campus_of(late) is None
+    first.sync()
+    late.sync()
+    rows = cloud.churches[uuid.UUID(first.church)]["rows"].items()
+    assert all("campus_id" in row[1] for key, row in rows if key[0] == "service")
+    assert first.get("/record")["title"] == late.get("/record")["title"] == "Neema"
+
+
+@pytest.mark.skipif(not POSTGRES, reason="Needs a real PostgreSQL")
+def test_an_older_sautinexa_is_told_to_update(first, cloud, monkeypatch):
+    if isinstance(cloud, FakeCloud):
+        pytest.skip("The copy in memory has no format")
+    first.sync()
+    monkeypatch.setattr(store, "FORMAT", 1)
+    assert "newer SautiNexa" in first.cloud("sync").json()["message"]

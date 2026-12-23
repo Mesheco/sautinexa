@@ -17,6 +17,7 @@ import { TranscriptRow } from "./TranscriptRow";
 const SAVED_LANGUAGE = "sautinexa.listen";
 const SAVED_MICROPHONE = "sautinexa.microphone";
 const BEHIND_WARNING_SECONDS = 20;
+const LOOK_AGAIN_MS = 5000;
 
 const CHOICES: Record<Listen, string> = {
   auto: "Automatic",
@@ -42,9 +43,11 @@ interface Props {
   listening: Listening;
   /** Scripture that was waiting in the deleted line goes with it. */
   onDeleted: () => void;
+  /** Opened over the Wi-Fi. The microphone is on the church computer, so this only shows the words. */
+  away: boolean;
 }
 
-export function TranscriptPanel({ service, listening, onDeleted }: Props) {
+export function TranscriptPanel({ service, listening, onDeleted, away }: Props) {
   const [saved, setSaved] = useState<TranscriptLine[] | null>(null);
   const [speech, setSpeech] = useState<SpeechStatus | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -57,7 +60,13 @@ export function TranscriptPanel({ service, listening, onDeleted }: Props) {
   useEffect(() => {
     getTranscript(service).then(setSaved, (problem: Error) => setLoadError(problem.message));
     getSpeechStatus().then(setSpeech, (problem: Error) => setLoadError(problem.message));
-  }, [service]);
+    if (!away) return;
+    const timer = setInterval(
+      () => getTranscript(service).then(setSaved, () => undefined),
+      LOOK_AGAIN_MS,
+    );
+    return () => clearInterval(timer);
+  }, [service, away]);
 
   useEffect(() => {
     const refresh = () => listMicrophones().then(setMicrophones);
@@ -100,7 +109,7 @@ export function TranscriptPanel({ service, listening, onDeleted }: Props) {
 
   return (
     <Panel title="Live transcript">
-      <div className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3">
+      <div hidden={away} className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3 [&[hidden]]:hidden">
         <label className="min-w-48 flex-1">
           <span className="mb-1 block text-xs text-muted">Microphone</span>
           <select
@@ -180,7 +189,7 @@ export function TranscriptPanel({ service, listening, onDeleted }: Props) {
             : "the words were not clear. Move the microphone closer to the speaker, or connect the church mixer."}
         </p>
       )}
-      {speech && !speech[language] && (
+      {!away && speech && !speech[language] && (
         <p role="alert" className="border-b border-line px-4 py-2 text-alert">
           A speech model for this choice is not installed. Press “Settings” at the top of the page, then Download.
         </p>
@@ -206,8 +215,10 @@ export function TranscriptPanel({ service, listening, onDeleted }: Props) {
         </ol>
       ) : (
         <NotYet icon={Mic}>
-          {active
-            ? "Words appear here after each pause in speech."
+          {away
+            ? "Listening is started on the church computer. The words appear here a few seconds later."
+            : active
+              ? "Words appear here after each pause in speech."
             : "Press Start listening and speak. The words are saved with this service. The sound is not kept."}
         </NotYet>
       )}

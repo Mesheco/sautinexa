@@ -30,6 +30,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import APP_VERSION, Settings
 from app.database import alembic_config, applied_revision, build_engine, latest_revision
+from app.models import LOCAL_TABLES
 from app.scripture.bible import load_bibles
 
 # Why a backup was made. "before-restore" is the copy of what a restore replaced, and "before-sync"
@@ -180,7 +181,8 @@ def make_backup(settings: Settings, kind: Kind) -> Backup:
                     # An empty version makes SautiNexa load the text again after a restore.
                     saved.execute("UPDATE bible_translations SET version = ''")
                 # After a restore, everything must be compared with the online copy again.
-                for table in ("sync_links", "sync_rows", "sync_conflicts"):
+                # Accounts belong to this computer, so passwords never leave it in a backup.
+                for table in ("sync_links", "sync_rows", "sync_conflicts", *LOCAL_TABLES):
                     if has_table(saved, table):
                         saved.execute(f"DELETE FROM {table}")
                 saved.commit()
@@ -298,6 +300,7 @@ def restore(settings: Settings, name: str) -> Backup | None:
             set_aside(live)
         live.parent.mkdir(parents=True, exist_ok=True)
         try:
+            keep_accounts(live, ready)
             with closing(sqlite3.connect(ready)) as source:
                 with closing(sqlite3.connect(live, timeout=30)) as target:
                     # One step for everyone else: they see all of the old data, or all of the new.
@@ -305,6 +308,26 @@ def restore(settings: Settings, name: str) -> Backup | None:
         except sqlite3.Error as error:
             raise BackupError(f"The data could not be replaced: {error}. Try again.") from error
     return before
+
+
+def keep_accounts(live: Path, ready: Path) -> None:
+    """The people who can sign in stay as they are now. Whatever the backup says is ignored."""
+    with closing(sqlite3.connect(ready)) as target:
+        for table in reversed(LOCAL_TABLES):
+            target.execute(f"DELETE FROM {table}")
+        target.commit()
+        if not live.is_file():
+            return
+        target.execute("ATTACH DATABASE ? AS now", (str(live),))
+        for table in LOCAL_TABLES:
+            new = [row[1] for row in target.execute(f"PRAGMA main.table_info({table})")]
+            old = {row[1] for row in target.execute(f"PRAGMA now.table_info({table})")}
+            if old:  # an older version had no accounts
+                names = ", ".join(f'"{name}"' for name in new if name in old)
+                target.execute(
+                    f"INSERT INTO main.{table} ({names}) SELECT {names} FROM now.{table}"
+                )
+        target.commit()
 
 
 def set_aside(live: Path) -> None:

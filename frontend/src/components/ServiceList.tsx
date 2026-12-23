@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import type { Service } from "../api";
+import type { Campus, Service } from "../api";
 
 const formatTime = new Intl.DateTimeFormat(undefined, {
   weekday: "short",
@@ -11,6 +11,7 @@ const formatTime = new Intl.DateTimeFormat(undefined, {
 
 interface Props {
   services: Service[];
+  campuses: Campus[];
   selectedId: string | null;
   /** While listening, so that the transcript cannot end up under another service. */
   locked: boolean;
@@ -18,7 +19,7 @@ interface Props {
   onAdd: () => void;
 }
 
-export function ServiceList({ services, selectedId, locked, onSelect, onAdd }: Props) {
+export function ServiceList({ services, campuses, selectedId, locked, onSelect, onAdd }: Props) {
   return (
     <nav aria-label="Services" className="flex flex-col border-line max-lg:border-b lg:border-r">
       <div className="flex items-center justify-between px-4 py-3">
@@ -40,6 +41,11 @@ export function ServiceList({ services, selectedId, locked, onSelect, onAdd }: P
               <time dateTime={service.starts_at} className="text-muted tabular-nums">
                 {formatTime.format(new Date(service.starts_at))}
               </time>
+              {service.campus_id && (
+                <span className="block text-muted wrap-anywhere">
+                  {campuses.find((campus) => campus.id === service.campus_id)?.name}
+                </span>
+              )}
             </button>
           </li>
         ))}

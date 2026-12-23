@@ -23,6 +23,12 @@ def render_item(kind, item, _context):
 engine = build_engine(config.attributes.get("database_url") or Settings().database_url)
 
 with engine.connect() as connection:
+    # Some changes build a table again and remove the old one. SQLite would refuse that while other
+    # records belong to it, so the links are checked at the end instead. This switch does nothing
+    # inside a transaction, so it comes first.
+    connection.exec_driver_sql("PRAGMA foreign_keys = OFF")
+    # Everything in one step: if the power fails, the database is as it was before the update.
+    connection.exec_driver_sql("BEGIN IMMEDIATE")
     context.configure(
         connection=connection,
         target_metadata=Base.metadata,
@@ -31,5 +37,8 @@ with engine.connect() as connection:
     )
     with context.begin_transaction():
         context.run_migrations()
+    if connection.exec_driver_sql("PRAGMA foreign_key_check").fetchone():
+        raise RuntimeError("Some records lost what they belong to, so nothing was changed.")
+    connection.commit()
 
 engine.dispose()

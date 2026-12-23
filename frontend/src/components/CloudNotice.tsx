@@ -4,7 +4,15 @@ import { type Church, getCloud } from "../api";
 const LOOK_EVERY_MS = 15_000;
 
 /** Says when records arrived from another computer, or when a person must choose. */
-export function CloudNotice({ church, onOpen }: { church: Church; onOpen: () => void }) {
+export function CloudNotice({
+  church,
+  mayChoose,
+  onOpen,
+}: {
+  church: Church;
+  mayChoose: boolean;
+  onOpen: () => void;
+}) {
   const [before, setBefore] = useState<number | null>(null);
   const [received, setReceived] = useState(0);
   const [questions, setQuestions] = useState(0);
@@ -17,7 +25,7 @@ export function CloudNotice({ church, onOpen }: { church: Church; onOpen: () => 
           if (stopped) return;
           setBefore((earlier) => earlier ?? cloud.received);
           setReceived(cloud.received);
-          setQuestions(cloud.questions.length);
+          setQuestions(mayChoose ? cloud.questions.length : 0);
         },
         () => undefined, // the status bar already says when the backend is gone
       );
@@ -27,7 +35,7 @@ export function CloudNotice({ church, onOpen }: { church: Church; onOpen: () => 
       stopped = true;
       clearInterval(timer);
     };
-  }, [church]);
+  }, [church, mayChoose]);
 
   const news = before !== null && received > before;
   if (!news && !questions) return null;

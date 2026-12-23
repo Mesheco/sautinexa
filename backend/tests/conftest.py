@@ -53,6 +53,8 @@ def settings(migrated_url, sample_bibles, tmp_path):
         bibles_dir=sample_bibles,
         backups_dir=tmp_path / "backups",
         models_dir=tmp_path / "models",
+        dashboard_dir=tmp_path / "dashboard",
+        network_port=0,  # any free one
     )
 
 

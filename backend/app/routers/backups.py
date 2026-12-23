@@ -9,7 +9,10 @@ from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
 from app import backup
+from app.access.accounts import note
+from app.access.rules import CurrentVisitor
 from app.backup import BackupError
+from app.routers.churches import DbSession
 from app.schemas import BackupList, BackupRead
 
 router = APIRouter(prefix="/api/backups", tags=["backups"])
@@ -66,7 +69,9 @@ def save_elsewhere(name: str, request: Request) -> FileResponse:
 
 
 @router.put("/{name}/restore")
-def restore(name: str, request: Request) -> BackupRead | None:
+def restore(
+    name: str, request: Request, visitor: CurrentVisitor, session: DbSession
+) -> BackupRead | None:
     """Replaces all records. Returns the backup of what was there before."""
     state = request.app.state
     if not state.listening_lock.acquire(blocking=False):
@@ -76,6 +81,8 @@ def restore(name: str, request: Request) -> BackupRead | None:
             raise HTTPException(409, "Clear the projector before you restore a backup.")
         with explained(), state.cloud.held():
             before = backup.restore(state.settings, name)
+        note(session, visitor.name, f"Restored the backup {name}")
+        session.commit()
         state.stages.restyle()
     finally:
         state.listening_lock.release()

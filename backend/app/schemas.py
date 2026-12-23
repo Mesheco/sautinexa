@@ -25,9 +25,28 @@ class ChurchRead(BaseModel):
     created_at: datetime
 
 
+class ChurchChange(BaseModel):
+    name: Name
+    location: Name | None = None
+
+
+class CampusWrite(BaseModel):
+    name: Name
+    location: Name | None = None
+
+
+class CampusRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    location: str | None
+
+
 class ServiceCreate(BaseModel):
     name: Name
     starts_at: AwareDatetime
+    campus_id: uuid.UUID | None = None
 
 
 class ServiceRead(BaseModel):
@@ -35,6 +54,7 @@ class ServiceRead(BaseModel):
 
     id: uuid.UUID
     church_id: uuid.UUID
+    campus_id: uuid.UUID | None
     name: str
     starts_at: datetime
     created_at: datetime
@@ -285,3 +305,116 @@ class Health(BaseModel):
     status: Literal["ok", "error"]
     version: str
     database: DatabaseHealth
+
+
+# Letters that are easy to type on any phone. Saved in small letters.
+Username = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        to_lower=True,
+        pattern=r"^[A-Za-z0-9._-]+$",
+        min_length=3,
+        max_length=40,
+    ),
+]
+NewPassword = Annotated[str, StringConstraints(min_length=10, max_length=200)]
+TypedPassword = Annotated[str, StringConstraints(min_length=1, max_length=200)]
+Role = Literal["admin", "operator"]
+
+
+class SessionRead(BaseModel):
+    """Who uses this browser, and what they may do in each church."""
+
+    sign_in_on: bool
+    away: bool  # the page came over the Wi-Fi
+    signed_in: bool
+    name: str
+    username: str | None
+    owner: bool
+    churches: dict[uuid.UUID, Literal["remote", "approver", "operator", "admin"]]
+
+
+class SignInRequest(BaseModel):
+    username: Annotated[str, StringConstraints(max_length=40)]
+    password: TypedPassword
+
+
+class OwnerCreate(BaseModel):
+    name: Name
+    username: Username
+    password: NewPassword
+
+
+class PasswordChange(BaseModel):
+    current: TypedPassword
+    new: NewPassword
+
+
+class PersonCreate(BaseModel):
+    name: Name
+    username: Username
+    password: NewPassword | None = None
+    role: Role
+
+
+class PersonChange(BaseModel):
+    role: Role | None = None
+    password: NewPassword | None = None
+
+
+class PersonRead(BaseModel):
+    id: uuid.UUID
+    name: str
+    username: str
+    role: Literal["owner", "admin", "operator"]
+    you: bool
+    can_set_password: bool
+
+
+class PhoneInvite(BaseModel):
+    name: Name
+    role: Literal["remote", "approver"]
+
+
+class PhoneLink(BaseModel):
+    address: str
+    square: str  # a picture to scan
+
+
+class PhoneCode(BaseModel):
+    code: str
+    expires_at: datetime
+    # One for each network that this computer is on. The likeliest is first.
+    links: list[PhoneLink]
+
+
+class PhoneUse(BaseModel):
+    code: Annotated[str, StringConstraints(max_length=40)]
+
+
+class PhoneRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    role: str
+    created_at: datetime
+
+
+class NetworkChange(BaseModel):
+    on: bool
+
+
+class NetworkRead(BaseModel):
+    on: bool
+    problem: str
+    addresses: list[str]
+
+
+class AccessEventRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    at: datetime
+    who: str
+    what: str

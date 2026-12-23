@@ -19,6 +19,12 @@ And so does the projector:
 Operator presses a button -> backend checks it -> live connection -> projector window, OBS, preview
 ```
 
+A phone or another computer on the same Wi-Fi comes in through a separate door:
+
+```text
+Phone or computer -- encrypted, port 8443 --> the door --> who is it, and may they? --> the same backend
+```
+
 The dashboard is what the operator sees. It asks the backend for everything, and only the backend
 touches the database. Both run on your own computer, so nothing needs the internet after setup.
 
@@ -41,7 +47,15 @@ touches the database. Both run on your own computer, so nothing needs the intern
 | Speech recognition has its own thread | If the computer falls behind, sound waits in a queue. It is not dropped. |
 | Sound is never saved | It is private and large. Only the words are kept. |
 | The live connection checks which page is asking | Otherwise any website open in the browser could connect to it. |
-| The backend answers only this computer | There is no sign-in yet, so it must not be reachable from the network. |
+| The backend answers only this computer, and the Wi-Fi has its own door | The door opens only after the owner has made an account and turned it on. |
+| Every address has a rule in `backend/app/access/rules.py`, and one without a rule is refused | A new feature cannot be left open by accident. A test asks for every address as each kind of person. |
+| Sign-in is off until the owner makes an account | An update never locks anybody out. |
+| Accounts stay on each computer | Passwords never leave it in a backup or online. |
+| Phones connect with a code that works once | A helper needs no password, and one phone can be disconnected without affecting others. |
+| A phone that only changes slides does not get the transcript | It may be a borrowed phone. |
+| The computer makes its own certificate | A certificate that phones trust needs a public address and the internet. Without encryption, passwords could be read on the Wi-Fi. The price is a warning the first time. |
+| The phone remote is a web page, not an Android app yet | Nothing must be installed, and it also works on other phones. An app can later know the certificate from the square, and then there is no warning. |
+| Backups, speech models and the codes for cloud sync only at the church computer | They touch every church, or are secret. |
 
 | References are found by fixed rules, not AI | The same words always give the same answer, and it cannot invent a verse. |
 | Every reference is checked against the Bibles before it is shown | A chapter or verse that does not exist is never offered. |
@@ -86,9 +100,12 @@ Phase 5 added `church_styles` and `church_images` for the design of the slides, 
 agreed on, and what a person must decide. The other tables in the product brief will be added in the phase that first uses them, so that each is
 designed around working features.
 
-Each service is read through its church, and a test checks that one church's list never shows
-another's. That is not access control. Real separation between churches needs user accounts, which
-must exist before SautiNexa runs on a network or in the cloud.
+Phase 8 added `campuses`, and `users`, `memberships`, `sign_ins`, `access_events` and
+`local_settings`, which belong to the computer and never leave it.
+
+Each service is read through its church, and each person reaches only the churches that they belong to.
+The owner of the computer reaches all of them. On the computer itself, somebody with full use of Windows
+could still open the data file, because it is not encrypted.
 
 ## Libraries and licences
 
@@ -108,6 +125,8 @@ added, 22 or 23 December 2026, except that Python 3.11 gets an older NumPy.
 | python-docx, with lxml | Writes Word files | MIT, BSD-3-Clause |
 | ReportLab, with Pillow and charset-normalizer | Writes PDF files | BSD, MIT-CMU, MIT |
 | pg8000, with scramp, asn1crypto and python-dateutil | Connects to the online database | BSD-3-Clause, MIT-0, MIT, BSD-3-Clause |
+| cryptography, with cffi and pycparser | Makes the certificate for the encrypted connection | Apache-2.0 or BSD-3-Clause, MIT-0, BSD-3-Clause |
+| segno | Draws the square that a phone scans | BSD-3-Clause |
 | React | Builds the dashboard | MIT |
 | Lucide | Icons | ISC |
 | Vite, Tailwind CSS, TypeScript | Build and style the dashboard | MIT, MIT, Apache-2.0 |

@@ -22,6 +22,7 @@ import type { Listening } from "../useListening";
 import { NotYet, Panel } from "./Panel";
 import { ScriptureCard } from "./ScriptureCard";
 
+const LOOK_AGAIN_MS = 4000;
 const LANGUAGES: Record<Language, string> = { en: "English Bible", sw: "Kiswahili Bible" };
 
 interface Props {
@@ -33,6 +34,8 @@ interface Props {
   /** Changes when a transcript line was deleted, because its scripture may be gone too. */
   reload: number;
   onChurchChange: (church: Church) => void;
+  /** Opened over the Wi-Fi, where new passages must be asked for. */
+  away: boolean;
 }
 
 export function ScripturePanel({
@@ -42,6 +45,7 @@ export function ScripturePanel({
   screen,
   reload,
   onChurchChange,
+  away,
 }: Props) {
   const [detections, setDetections] = useState<Detection[] | null>(null);
   const [bibles, setBibles] = useState<Bible[] | null>(null);
@@ -62,6 +66,15 @@ export function ScripturePanel({
       outdated = true;
     };
   }, [service, heard, reload]);
+
+  useEffect(() => {
+    if (!away) return;
+    const timer = setInterval(
+      () => getDetections(service).then(setDetections, () => undefined),
+      LOOK_AGAIN_MS,
+    );
+    return () => clearInterval(timer);
+  }, [service, away]);
 
   useEffect(() => {
     listBibles().then(setBibles, (error: Error) => setProblem(error.message));

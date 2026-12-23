@@ -1,5 +1,7 @@
+import { Pencil } from "lucide-react";
 import { useState } from "react";
 import type { Church, Service } from "../api";
+import { useSession } from "../session";
 import type { Listening } from "../useListening";
 import { useScreen } from "../useScreen";
 import { RecordPage } from "./RecordPage";
@@ -17,16 +19,37 @@ interface Props {
   tab: Tab;
   onTab: (tab: Tab) => void;
   onChurchChange: (church: Church) => void;
+  onEdit: () => void;
 }
 
 /** Where the operator works: during the service, and on its record afterwards. */
-export function Workspace({ church, service, listening, tab, onTab, onChurchChange }: Props) {
+export function Workspace({
+  church,
+  service,
+  listening,
+  tab,
+  onTab,
+  onChurchChange,
+  onEdit,
+}: Props) {
+  const { away } = useSession();
   const [deletions, setDeletions] = useState(0);
   const { state, connected } = useScreen(church.id, "operator");
   return (
     <div className="flex min-h-0 flex-col p-4 lg:h-full">
       <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-        <h1 className="text-xl font-semibold wrap-anywhere">{service.name}</h1>
+        <h1 className="text-xl font-semibold wrap-anywhere">
+          {service.name}
+        </h1>
+        <button
+          className="button-quiet -ml-4 px-2"
+          aria-label="Change this service"
+          title="Change this service"
+          disabled={listening.phase !== "idle"}
+          onClick={onEdit}
+        >
+          <Pencil size={14} aria-hidden />
+        </button>
         <div className="flex gap-1">
           {(Object.keys(TABS) as Tab[]).map((name) => (
             <button
@@ -49,9 +72,16 @@ export function Workspace({ church, service, listening, tab, onTab, onChurchChan
               key={service.id}
               service={service}
               listening={listening}
+              away={away}
               onDeleted={() => setDeletions((count) => count + 1)}
             />
-            <ScreenPanel key={church.id} church={church} state={state} connected={connected} />
+            <ScreenPanel
+              key={church.id}
+              church={church}
+              state={state}
+              connected={connected}
+              away={away}
+            />
           </div>
           <ScripturePanel
             key={service.id}
@@ -60,6 +90,7 @@ export function Workspace({ church, service, listening, tab, onTab, onChurchChan
             listening={listening}
             reload={deletions}
             screen={state}
+            away={away}
             onChurchChange={onChurchChange}
           />
         </div>

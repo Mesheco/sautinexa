@@ -30,6 +30,7 @@ Invoke-Checked "Preparing the database" {
 Push-Location $Frontend
 try {
     Invoke-Checked "Installing the dashboard libraries" { npm ci }
+    Invoke-Checked "Preparing the pages for phones" { npm run build }
 }
 finally { Pop-Location }
 
