@@ -182,8 +182,8 @@ export function TranscriptPanel({ service, listening, onDeleted }: Props) {
       )}
       {speech && !speech[language] && (
         <p role="alert" className="border-b border-line px-4 py-2 text-alert">
-          The speech models are not installed yet. Close SautiNexa and run scripts\setup.ps1, which
-          downloads them.
+          A speech model for this choice is not installed. Press “Backup and models” at the top of
+          the page, then Download.
         </p>
       )}
       {problem && (

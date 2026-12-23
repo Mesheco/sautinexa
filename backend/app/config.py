@@ -5,7 +5,7 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "0.7.0"
+APP_VERSION = "0.8.0"
 
 
 class Settings(BaseSettings):
@@ -16,5 +16,8 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'data' / 'sautinexa.db').as_posix()}"
     # Kept apart from your data, because the models are large and can be downloaded again.
     models_dir: Path = BACKEND_DIR / "models"
+    # Outside the program's folder, so that deleting or replacing SautiNexa keeps the backups.
+    # Not in Documents, because Windows often copies that folder to OneDrive.
+    backups_dir: Path = Path.home() / "SautiNexa Backups"
     # The Bibles that come with SautiNexa. bibles.json lists them.
     bibles_dir: Path = BACKEND_DIR / "app" / "scripture" / "bibles"

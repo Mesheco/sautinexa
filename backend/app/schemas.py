@@ -197,6 +197,44 @@ class SpeechStatus(BaseModel):
     sw: bool
 
 
+class BackupRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    kind: Literal["manual", "auto", "before-restore", "added"]
+    made_at: datetime
+    size: int  # bytes
+    app_version: str
+    churches: int
+    services: int
+    lines: int
+
+
+class BackupList(BaseModel):
+    folder: str
+    backups: list[BackupRead]
+
+
+class ModelRead(BaseModel):
+    name: str
+    description: str
+    licence: str
+    download_size: int  # bytes
+    installed: bool
+    removable: bool
+    # What is happening to it now. A percentage only while downloading.
+    task: Literal["waiting", "downloading", "checking"] | None
+    percent: int | None
+    message: str  # how the last task ended
+    good: bool | None  # empty until a task has ended
+
+
+class ModelList(BaseModel):
+    models: list[ModelRead]
+    free_space: int
+    old_files: int  # bytes used by models that nothing needs now
+
+
 class DatabaseHealth(BaseModel):
     connected: bool
     up_to_date: bool

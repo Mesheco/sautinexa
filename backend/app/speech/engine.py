@@ -263,6 +263,11 @@ class SpeechEngine:
         self._example = read_wav(EXAMPLE)
         self._lock = threading.Lock()
 
+    def unload(self) -> None:
+        """Lets go of the model files, so they can be replaced. The next use loads them again."""
+        with self._lock:
+            self._recognisers.clear()
+
     def model_name(self, listen: Listen) -> str:
         languages = ("en", "sw") if listen == "auto" else (listen,)
         return "+".join(self._models[language].name for language in languages)
@@ -283,8 +288,8 @@ class SpeechEngine:
                 return
             if not self.installed(language):
                 raise SpeechError(
-                    "The speech models are not installed yet. Close SautiNexa and run "
-                    ".\\scripts\\setup.ps1, which downloads them."
+                    "The speech models are not installed. Open Backup and models at the top of "
+                    "the page, and press Download beside each missing one."
                 )
             try:
                 self._recognisers[language] = self._create(language)

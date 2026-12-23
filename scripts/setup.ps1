@@ -18,6 +18,11 @@ $projectPython = Get-ProjectPython
 Invoke-Checked "Installing the backend libraries" {
     & $projectPython -m pip install --disable-pip-version-check -r (Join-Path $Backend "requirements-dev.txt")
 }
+Push-Location $Backend
+try {
+    Invoke-Checked "Backing up your data, if there is any" { & $projectPython -m app.backup auto }
+}
+finally { Pop-Location }
 Invoke-Checked "Preparing the database" {
     & $projectPython -m alembic -c (Join-Path $Backend "alembic.ini") upgrade head
 }

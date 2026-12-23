@@ -62,3 +62,11 @@ function Find-Python {
     }
     return $null
 }
+
+function Test-PortInUse {
+    param([int]$Port)
+    $client = New-Object System.Net.Sockets.TcpClient
+    try { $client.Connect("127.0.0.1", $Port); return $true }
+    catch { return $false }
+    finally { $client.Close() }
+}

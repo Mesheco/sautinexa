@@ -58,6 +58,11 @@ touches the database. Both run on your own computer, so nothing needs the intern
 | "Word for word" is checked against the transcript each time | It cannot stay on a sentence that somebody changed. |
 | Search reads every line, without a search index | It is simple, and quick enough. `phase-6-report.md` has the times. |
 | Word and PDF are made from one list of paragraphs | Both files always say the same. |
+| A backup leaves out the Bibles | They come with SautiNexa, so a backup is small. They are loaded again after a restore. |
+| A restore prepares everything in a separate file, then replaces the data in one step | If the file is damaged or the power fails, the old data stays. |
+| Backups are outside the program's folder, and not in Documents | Deleting SautiNexa keeps them, and OneDrive does not upload them without anyone deciding so. |
+| Backups are not encrypted | A forgotten password would lose the records. The page and the README warn about it. |
+| Speech models are checked against known fingerprints | It finds a damaged file without internet. |
 | Approving sends back what was on the screen | If a passage changed while the operator was reading, it is not approved. |
 
 ## Tables

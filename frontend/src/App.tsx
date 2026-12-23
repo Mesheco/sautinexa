@@ -1,4 +1,4 @@
-import { AudioLines, Plus, Search } from "lucide-react";
+import { AudioLines, Plus, Search, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   type Church,
@@ -11,6 +11,7 @@ import {
 import { EntryForm, Field } from "./components/EntryForm";
 import { ServiceList } from "./components/ServiceList";
 import { SermonsPage } from "./components/SermonsPage";
+import { SettingsPage } from "./components/SettingsPage";
 import { StatusBar } from "./components/StatusBar";
 import { type Tab, Workspace } from "./components/Workspace";
 import { useHealth } from "./useHealth";
@@ -47,6 +48,7 @@ export default function App() {
   const [adding, setAdding] = useState<"church" | "service" | null>(null);
   const [tab, setTab] = useState<Tab>("live");
   const [finding, setFinding] = useState(false);
+  const [settings, setSettings] = useState(false);
   const [loadError, setLoadError] = useState("");
 
   const church = churches?.find((c) => c.id === churchId) ?? churches?.[0];
@@ -112,6 +114,7 @@ export default function App() {
           message stays, copy the red text from the PowerShell window so it can be diagnosed.
         </Message>
       );
+    if (settings) return <SettingsPage listening={busy} onClose={() => setSettings(false)} />;
     if (loadError) return <Message title="Your records did not load">{loadError}</Message>;
     if (!churches) return <p className="m-auto text-muted">Loading churches…</p>;
 
@@ -202,7 +205,7 @@ export default function App() {
               aria-label="Church"
               className="field max-w-64 py-1.5"
               value={church.id}
-              disabled={busy}
+              disabled={busy || settings}
               onChange={(event) => selectChurch(event.target.value)}
             >
               {churches.map((c) => (
@@ -213,16 +216,21 @@ export default function App() {
             </select>
             <button
               className="button-quiet shrink-0"
-              disabled={busy}
+              disabled={busy || settings}
               onClick={() => setAdding("church")}
             >
               <Plus size={15} aria-hidden /> Add church
             </button>
           </div>
         )}
-        {ready && service && !adding && !finding && (
+        {ready && service && !adding && !finding && !settings && (
           <button className="button-quiet" onClick={() => setFinding(true)}>
             <Search size={15} aria-hidden /> Find a sermon
+          </button>
+        )}
+        {ready && !settings && (
+          <button className="button-quiet" onClick={() => setSettings(true)}>
+            <Settings size={15} aria-hidden /> Backup and models
           </button>
         )}
       </header>

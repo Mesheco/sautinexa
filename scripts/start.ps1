@@ -12,18 +12,21 @@ if (-not (Test-Path $vite)) { throw "The dashboard is not set up yet. Run .\scri
 & $python -c "import importlib.util as u, sys; sys.exit(not all(map(u.find_spec, ['docx', 'reportlab'])))"
 if ($LASTEXITCODE -ne 0) { throw "This version needs new parts. Run .\scripts\setup.ps1 first." }
 
-function Test-PortInUse {
-    param([int]$Port)
-    $client = New-Object System.Net.Sockets.TcpClient
-    try { $client.Connect("127.0.0.1", $Port); return $true }
-    catch { return $false }
-    finally { $client.Close() }
-}
-
 foreach ($port in 8000, 5173) {
     if (Test-PortInUse $port) {
         throw "Port $port is already in use. SautiNexa may already be running in another window."
     }
+}
+
+# A copy from before anything changes, outside this folder. See app/backup.py.
+Write-Host ""
+Write-Host "== Backing up your data" -ForegroundColor Cyan
+Push-Location $Backend
+try { & $python -m app.backup auto }
+finally { Pop-Location }
+if ($LASTEXITCODE -eq 2) { throw "SautiNexa did not start, because its data file is damaged. See above." }
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "SautiNexa starts without a new backup. Copy the message above when you ask for help." -ForegroundColor Yellow
 }
 
 Invoke-Checked "Updating the database" {

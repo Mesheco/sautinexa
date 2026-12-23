@@ -326,3 +326,14 @@ class Stages:
             if church_id not in self._stages:
                 self._stages[church_id] = Stage(self._engine, church_id)
             return self._stages[church_id]
+
+    def showing(self) -> bool:
+        """Is anything on any screen?"""
+        with self._lock:
+            return any(stage.state()["slide"] for stage in self._stages.values())
+
+    def restyle(self) -> None:
+        """Call after the whole database was replaced."""
+        with self._lock:
+            for stage in self._stages.values():
+                stage.restyle()

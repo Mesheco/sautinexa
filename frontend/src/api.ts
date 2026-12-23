@@ -152,6 +152,41 @@ export interface Sermon {
   more: number;
 }
 
+/** A copy of all records, in one file. */
+export interface Backup {
+  name: string;
+  /** "before-restore" is the copy of what a restore replaced. "added" came from another place. */
+  kind: "manual" | "auto" | "before-restore" | "added";
+  made_at: string;
+  size: number;
+  app_version: string;
+  churches: number;
+  services: number;
+  lines: number;
+}
+
+export interface SpeechModel {
+  name: string;
+  description: string;
+  licence: string;
+  download_size: number;
+  installed: boolean;
+  removable: boolean;
+  /** What is happening to it now. */
+  task: "waiting" | "downloading" | "checking" | null;
+  percent: number | null;
+  /** How the last task ended. */
+  message: string;
+  good: boolean | null;
+}
+
+export interface SpeechModels {
+  models: SpeechModel[];
+  free_space: number;
+  /** Bytes used by models that nothing needs now. */
+  old_files: number;
+}
+
 async function request<T>(
   path: string,
   body?: unknown,
@@ -294,3 +329,27 @@ export const recordFileAddress = (service: Service, kind: "docx" | "pdf", transc
 /** Every sermon of the church, or only those with these words. */
 export const findSermons = (churchId: string, words: string) =>
   request<Sermon[]>(`/churches/${churchId}/sermons?words=${encodeURIComponent(words)}`);
+
+export const listBackups = () => request<{ folder: string; backups: Backup[] }>("/backups");
+
+export const makeBackup = () => request<Backup>("/backups", undefined, "PUT");
+
+/** Copies a backup file into the list. It changes no records. */
+export const addBackup = (file: File) => request<Backup>("/backups/file", file, "PUT");
+
+/** Replaces all records. Answers with the backup of what was there before. */
+export const restoreBackup = (backup: Backup) =>
+  request<Backup | null>(`/backups/${backup.name}/restore`, undefined, "PUT");
+
+export const backupFileAddress = (backup: Backup) => `/api/backups/${backup.name}/file`;
+
+export const listModels = () => request<SpeechModels>("/models");
+
+export const changeModel = (model: SpeechModel, action: "download" | "check") =>
+  request<SpeechModels>(`/models/${model.name}/${action}`, undefined, "PUT");
+
+export const removeModel = (model: SpeechModel) =>
+  request<SpeechModels>(`/models/${model.name}`, undefined, "DELETE");
+
+export const removeOldModels = () =>
+  request<SpeechModels>("/models/old-files", undefined, "DELETE");

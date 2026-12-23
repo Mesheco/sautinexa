@@ -50,6 +50,9 @@ class FakeSpeech:
         if self.missing:
             raise SpeechError("The speech models are not installed yet.")
 
+    def unload(self):
+        self.unloaded = True
+
     def splitter(self):
         return FakeSplitter()
 

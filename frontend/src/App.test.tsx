@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App from "./App";
 import type {
+  Backup,
   Bible,
   Church,
   Detection,
@@ -11,6 +12,7 @@ import type {
   SearchResult,
   Sermon,
   Service,
+  SpeechModel,
   TranscriptLine,
 } from "./api";
 import { openMicrophone } from "./microphone";
@@ -38,25 +40,44 @@ let recordSaves: number;
 let recordWorks: boolean;
 let suggested: { lines: number; topics: string[]; key_points: string[] };
 let sermons: Sermon[];
+let backups: Backup[];
+let backupCalls: string[];
+let restoreProblem: string;
+let speechModels: SpeechModel[];
 let screenCalls: { url: string; method?: string; data: unknown }[];
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 async function fakeFetch(url: string, options?: RequestInit): Promise<Response> {
   if (!backendRunning) throw new TypeError("Failed to fetch");
-  const data = options?.body ? JSON.parse(String(options.body)) : null;
+  const data = typeof options?.body === "string" ? JSON.parse(options.body) : null;
 
   if (url === "/api/health")
     return reply(
       {
         status: databaseReady ? "ok" : "error",
-        version: "0.7.0",
+        version: "0.8.0",
         database: { connected: true, up_to_date: databaseReady, revision: null },
       },
       databaseReady ? 200 : 503,
     );
 
   if (url === "/api/speech") return reply({ auto: modelsInstalled, en: modelsInstalled, sw: modelsInstalled });
+  if (url.startsWith("/api/backups")) {
+    if (!options?.method || options.method === "GET")
+      return reply({ folder: "C:\\Users\\lyn\\SautiNexa Backups", backups });
+    backupCalls.push(url);
+    if (url.endsWith("/restore"))
+      return restoreProblem ? reply({ detail: restoreProblem }, 409) : reply(null);
+    const made = backupOf(url.endsWith("/file") ? "added" : "manual");
+    backups = [made, ...backups];
+    return reply(made, 201);
+  }
+  if (url.startsWith("/api/models")) {
+    if (url.endsWith("/download"))
+      speechModels = speechModels.map((m) => ({ ...m, task: "downloading", percent: 40 }));
+    return reply({ models: speechModels, free_space: 5e10, old_files: 0 });
+  }
   if (url === "/api/bibles") return reply(bibles);
   if (url.endsWith("/bibles")) {
     churches = churches.map((c) => ({ ...c, ...data }));
@@ -96,6 +117,17 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
   services = [service, ...services];
   return reply(service, 201);
 }
+
+const backupOf = (kind: Backup["kind"]): Backup => ({
+  name: `sautinexa-${kind}-20261223-090000.zip`,
+  kind,
+  made_at: "2026-12-23T06:00:00Z",
+  size: 250_000,
+  app_version: "0.8.0",
+  churches: 1,
+  services: 4,
+  lines: 1200,
+});
 
 const spoken = "Grace is not a reward for hard work.";
 
@@ -203,6 +235,10 @@ beforeEach(() => {
   deleteWorks = true;
   searchResults = [];
   screenCalls = [];
+  backups = [];
+  backupCalls = [];
+  restoreProblem = "";
+  speechModels = [];
   savedRecord = { title: "", preacher: "", summary: "", topics: [], key_points: [] };
   recordSaves = 0;
   recordWorks = true;
@@ -423,7 +459,7 @@ test("unplugging the microphone or losing the backend is explained", async () =>
 test("missing speech models are explained", async () => {
   modelsInstalled = false;
   await openService();
-  expect((await screen.findByRole("alert")).textContent).toContain("setup.ps1");
+  expect((await screen.findByRole("alert")).textContent).toContain("Backup and models");
   expect(button("Start listening").disabled).toBe(true);
 });
 
@@ -844,4 +880,86 @@ test("the suggest button always answers", async () => {
   expect(await screen.findByText("Added 1 topic and 1 key point below.")).toBeTruthy();
   await press();
   expect(await screen.findByText(/Nothing new/)).toBeTruthy();
+});
+
+async function openSettings() {
+  const user = await openService();
+  await user.click(button("Backup and models"));
+  await screen.findByText(/SautiNexa Backups/);
+  return user;
+}
+
+test("a backup is made, and can be saved somewhere else", async () => {
+  const user = await openSettings();
+  expect(screen.getByText("There are no backups yet.")).toBeTruthy();
+  await user.click(button("Back up now"));
+
+  expect(await screen.findByText(/^Backup made: 1 church, 4 services, 1,200/)).toBeTruthy();
+  const copy = screen.getByRole<HTMLAnchorElement>("link", { name: "Save a copy" });
+  expect(copy.getAttribute("href")).toBe(
+    "/api/backups/sautinexa-manual-20261223-090000.zip/file",
+  );
+});
+
+test("a restore asks first, and explains a problem", async () => {
+  backups = [backupOf("auto")];
+  const user = await openSettings();
+  await user.click(await screen.findByRole("button", { name: "Restore" }));
+  const question = screen.getByRole("alertdialog");
+  await user.click(within(question).getByRole("button", { name: "Cancel" }));
+  expect(backupCalls).toEqual([]);
+
+  restoreProblem = "This backup is damaged. Use another one.";
+  await user.click(button("Restore"));
+  await user.click(button("Replace everything"));
+  expect((await screen.findByRole("alert")).textContent).toBe(restoreProblem);
+
+  restoreProblem = "";
+  await user.click(button("Restore"));
+  await user.click(button("Replace everything"));
+  expect(await screen.findByText(/^The backup was restored/)).toBeTruthy();
+});
+
+test("a backup file is added, but not restored by itself", async () => {
+  const user = await openSettings();
+  await user.upload(
+    screen.getByLabelText("Add a backup file"),
+    new File(["zip"], "backup.zip", { type: "application/zip" }),
+  );
+  expect(await screen.findByText(/Nothing has changed yet/)).toBeTruthy();
+  expect(backupCalls).toEqual(["/api/backups/file"]);
+});
+
+test("while listening, nothing can be restored", async () => {
+  backups = [backupOf("auto")];
+  const user = await openService();
+  await startListening(user);
+  FakeSocket.latest.says({ type: "ready" });
+  await user.click(button("Backup and models"));
+  expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Restore" })).disabled).toBe(
+    true,
+  );
+  expect(button("Back up now").disabled).toBe(false);
+});
+
+test("a missing speech model can be downloaded", async () => {
+  speechModels = [
+    {
+      name: "omnilingual-300m",
+      description: "Kiswahili speech",
+      licence: "Apache 2.0",
+      download_size: 3e8,
+      installed: false,
+      removable: false,
+      task: null,
+      percent: null,
+      message: "",
+      good: null,
+    },
+  ];
+  const user = await openSettings();
+  expect(await screen.findByText("Not installed")).toBeTruthy();
+  await user.click(button("Download"));
+  expect(await screen.findByText("Downloading, 40%")).toBeTruthy();
+  expect(button("Download").disabled).toBe(true);
 });

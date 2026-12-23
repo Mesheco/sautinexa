@@ -46,8 +46,19 @@ def speech():
 
 
 @pytest.fixture
-def client(migrated_url, sample_bibles, speech):
-    app = create_app(Settings(database_url=migrated_url, bibles_dir=sample_bibles), speech)
+def settings(migrated_url, sample_bibles, tmp_path):
+    """Everything in temporary folders, never your own data, backups or models."""
+    return Settings(
+        database_url=migrated_url,
+        bibles_dir=sample_bibles,
+        backups_dir=tmp_path / "backups",
+        models_dir=tmp_path / "models",
+    )
+
+
+@pytest.fixture
+def client(settings, speech):
+    app = create_app(settings, speech)
     with TestClient(app, base_url="http://localhost") as test_client:
         yield test_client
 

@@ -12,9 +12,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.config import APP_VERSION, Settings
 from app.database import build_engine
 from app.presentation.stage import Stages
-from app.routers import churches, health, screen, scripture, sermons, transcripts
+from app.routers import backups, churches, health, models, screen, scripture, sermons, transcripts
 from app.scripture.bible import LibraryShelf, load_bibles
 from app.speech.engine import SpeechEngine
+from app.speech.manager import ModelManager
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +41,10 @@ def create_app(settings: Settings | None = None, speech: SpeechEngine | None = N
     app.state.speech = speech or SpeechEngine(settings)
     # Held while listening, because one computer follows one microphone at a time.
     app.state.listening_lock = threading.Lock()
+    app.state.settings = settings
+    app.state.models = ModelManager(
+        settings.models_dir, app.state.speech.unload, app.state.listening_lock
+    )
     # There is no sign-in yet, so only answer requests addressed to this computer.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     app.include_router(health.router)
@@ -48,6 +53,8 @@ def create_app(settings: Settings | None = None, speech: SpeechEngine | None = N
     app.include_router(scripture.router)
     app.include_router(screen.router)
     app.include_router(sermons.router)
+    app.include_router(backups.router)
+    app.include_router(models.router)
     return app
 
 
