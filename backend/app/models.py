@@ -271,3 +271,20 @@ class ProjectedSlide(Base):
     shown_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
     # When it was hidden, cleared or replaced. Stays empty if SautiNexa was closed while showing it.
     ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
+class SermonRecord(Base):
+    """What a church keeps about the sermon of one service, besides the transcript."""
+
+    __tablename__ = "sermon_records"
+
+    service_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("services.id", ondelete="RESTRICT"), primary_key=True
+    )
+    title: Mapped[str] = mapped_column(String(160), default="")
+    preacher: Mapped[str] = mapped_column(String(120), default="")
+    summary: Mapped[str] = mapped_column(Text, default="")  # written by a person
+    topics: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # Sentences from the transcript, or a person's own words. The API says which is which.
+    key_points: Mapped[list[str]] = mapped_column(JSON, default=list)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now, onupdate=utc_now)

@@ -12,7 +12,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.config import APP_VERSION, Settings
 from app.database import build_engine
 from app.presentation.stage import Stages
-from app.routers import churches, health, screen, scripture, transcripts
+from app.routers import churches, health, screen, scripture, sermons, transcripts
 from app.scripture.bible import LibraryShelf, load_bibles
 from app.speech.engine import SpeechEngine
 
@@ -47,6 +47,7 @@ def create_app(settings: Settings | None = None, speech: SpeechEngine | None = N
     app.include_router(transcripts.router)
     app.include_router(scripture.router)
     app.include_router(screen.router)
+    app.include_router(sermons.router)
     return app
 
 

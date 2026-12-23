@@ -117,6 +117,41 @@ export interface SearchResult {
   text: string;
 }
 
+/** What a person writes about a sermon. */
+export interface RecordDraft {
+  title: string;
+  preacher: string;
+  summary: string;
+  topics: string[];
+  key_points: string[];
+}
+
+export interface SermonRecord extends Omit<RecordDraft, "key_points"> {
+  /** word_for_word is true when the transcript has exactly these words. */
+  key_points: { text: string; word_for_word: boolean }[];
+  passages: {
+    label: string;
+    language: Language;
+    translation: string;
+    verses: { number: number; text: string }[];
+    projected: boolean;
+  }[];
+  /** How many lines the transcript has. */
+  lines: number;
+}
+
+/** A sermon in the list, with the places where the words were found. */
+export interface Sermon {
+  service: Service;
+  title: string;
+  preacher: string;
+  topics: string[];
+  lines: number;
+  matches: { where: string; text: string; spoken_at: string | null }[];
+  /** Matches that are not listed. */
+  more: number;
+}
+
 async function request<T>(
   path: string,
   body?: unknown,
@@ -240,3 +275,22 @@ export const screenAddress = (churchId: string, view: "operator" | "projector" |
 /** The page for the projector window, or for OBS. */
 export const projectorAddress = (churchId: string, view: "projector" | "obs") =>
   `${location.origin}/projector?church=${churchId}${view === "obs" ? "&view=obs" : ""}`;
+
+export const getRecord = (service: Service) =>
+  request<SermonRecord>(`${servicePath(service)}/record`);
+
+export const saveRecord = (service: Service, draft: RecordDraft) =>
+  request<SermonRecord>(`${servicePath(service)}/record`, draft, "PUT");
+
+export const suggestForRecord = (service: Service) =>
+  request<{ topics: string[]; key_points: string[] }>(
+    `${servicePath(service)}/record/suggestions`,
+  );
+
+/** The sermon as a Word or PDF file. */
+export const recordFileAddress = (service: Service, kind: "docx" | "pdf", transcript: boolean) =>
+  `/api${servicePath(service)}/record/file.${kind}?transcript=${transcript}`;
+
+/** Every sermon of the church, or only those with these words. */
+export const findSermons = (churchId: string, words: string) =>
+  request<Sermon[]>(`/churches/${churchId}/sermons?words=${encodeURIComponent(words)}`);

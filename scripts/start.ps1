@@ -8,6 +8,10 @@ $python = Get-ProjectPython
 $vite = Join-Path $Frontend "node_modules/vite/bin/vite.js"
 if (-not (Test-Path $vite)) { throw "The dashboard is not set up yet. Run .\scripts\setup.ps1 first." }
 
+# An update can need new libraries. Say so here, instead of stopping with a Python error later.
+& $python -c "import importlib.util as u, sys; sys.exit(not all(map(u.find_spec, ['docx', 'reportlab'])))"
+if ($LASTEXITCODE -ne 0) { throw "This version needs new parts. Run .\scripts\setup.ps1 first." }
+
 function Test-PortInUse {
     param([int]$Port)
     $client = New-Object System.Net.Sockets.TcpClient

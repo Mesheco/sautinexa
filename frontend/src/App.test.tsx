@@ -2,7 +2,17 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App from "./App";
-import type { Bible, Church, Detection, ScreenState, SearchResult, Service, TranscriptLine } from "./api";
+import type {
+  Bible,
+  Church,
+  Detection,
+  RecordDraft,
+  ScreenState,
+  SearchResult,
+  Sermon,
+  Service,
+  TranscriptLine,
+} from "./api";
 import { openMicrophone } from "./microphone";
 import { ProjectorPage } from "./ProjectorPage";
 
@@ -23,6 +33,10 @@ let detections: Detection[];
 let modelsInstalled: boolean;
 let deleteWorks: boolean;
 let searchResults: SearchResult[];
+let savedRecord: RecordDraft;
+let recordSaves: number;
+let recordWorks: boolean;
+let sermons: Sermon[];
 let screenCalls: { url: string; method?: string; data: unknown }[];
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -35,7 +49,7 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
     return reply(
       {
         status: databaseReady ? "ok" : "error",
-        version: "0.5.0",
+        version: "0.6.0",
         database: { connected: true, up_to_date: databaseReady, revision: null },
       },
       databaseReady ? 200 : 503,
@@ -47,6 +61,11 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
     churches = churches.map((c) => ({ ...c, ...data }));
     detections = detections.map((d) => ({ ...d, translation: data.english_bible }));
     return reply(churches[0]);
+  }
+  if (url.includes("/record")) return record(url, data);
+  if (url.includes("/sermons")) {
+    const words = decodeURIComponent(url.split("words=")[1]);
+    return reply(words ? sermons.filter((s) => s.matches.length) : sermons);
   }
   if (url.includes("/search")) return reply(searchResults);
   if (url.includes("/screen") || url.endsWith("/projection")) {
@@ -75,6 +94,23 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
   const service = { id: `service-${services.length + 1}`, church_id: churchId, ...data };
   services = [service, ...services];
   return reply(service, 201);
+}
+
+const spoken = "Grace is not a reward for hard work.";
+
+function record(url: string, data: RecordDraft | null) {
+  if (url.endsWith("/suggestions")) return reply({ topics: ["Grace"], key_points: [spoken] });
+  if (data) {
+    if (!recordWorks) return reply({ detail: "The disk is full." }, 500);
+    recordSaves += 1;
+    savedRecord = data;
+  }
+  return reply({
+    ...savedRecord,
+    key_points: savedRecord.key_points.map((text) => ({ text, word_for_word: text === spoken })),
+    passages: [{ ...romans, projected: true }],
+    lines: 12,
+  });
 }
 
 function scripture(url: string, method = "GET", data: Record<string, string>) {
@@ -166,6 +202,10 @@ beforeEach(() => {
   deleteWorks = true;
   searchResults = [];
   screenCalls = [];
+  savedRecord = { title: "", preacher: "", summary: "", topics: [], key_points: [] };
+  recordSaves = 0;
+  recordWorks = true;
+  sermons = [];
   closeMicrophone.mockClear();
   vi.mocked(openMicrophone).mockImplementation(async (_deviceId, events) => {
     microphone = events;
@@ -679,4 +719,111 @@ test("the projector keeps the last slide when the connection drops", async () =>
   await vi.waitFor(() => expect(FakeSocket.screen).toBeTruthy(), 2000);
   (await projector()).says({ ...romansOnScreen, hidden: true });
   expect(container.textContent).not.toContain("all things");
+});
+
+// Sermon records
+
+async function openRecord() {
+  const user = await openService();
+  await user.click(button("Sermon record"));
+  await screen.findByLabelText("Sermon title");
+  return user;
+}
+
+test("a record saves itself, and leaving the page keeps the last words", async () => {
+  const user = await openRecord();
+  expect(screen.getByText(/KJV, projected/)).toBeTruthy();
+
+  await user.type(screen.getByLabelText("Sermon title"), "Living by grace");
+  await vi.waitFor(() => expect(savedRecord.title).toBe("Living by grace"), 2000);
+  expect(recordSaves).toBeLessThan(4); // not once for each letter
+  expect(await screen.findByText("Saved")).toBeTruthy();
+
+  await user.type(screen.getByLabelText("Preacher"), "Ngũgĩ");
+  await user.click(button("Live service"));
+  await user.click(button("Sermon record"));
+  expect((await screen.findByLabelText<HTMLInputElement>("Preacher")).value).toBe("Ngũgĩ");
+});
+
+test("suggestions can be changed, and then they are no longer called word for word", async () => {
+  const user = await openRecord();
+  await user.click(button("Suggest topics and key points"));
+
+  const point = await screen.findByLabelText<HTMLTextAreaElement>("Key point 1");
+  expect(point.value).toBe(spoken);
+  expect(await screen.findByText("Word for word from the transcript", {}, { timeout: 2000 })).toBeTruthy();
+  expect(savedRecord.topics).toEqual(["Grace"]);
+
+  await user.type(point, " Ever.");
+  expect(screen.getByText("Written by hand")).toBeTruthy();
+  await user.click(button("Suggest topics and key points"));
+  await user.click(button("Remove key point 1"));
+  await user.click(button("Remove topic: Grace"));
+  await vi.waitFor(() => expect(savedRecord).toMatchObject({ topics: [], key_points: [spoken] }), 2000);
+});
+
+test("a record that cannot be saved says so, and no file is made from old words", async () => {
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const user = await openRecord();
+  recordWorks = false;
+  await user.type(screen.getByLabelText("Preacher"), "Grace");
+  await user.click(button("Word file"));
+  expect((await screen.findByRole("alert")).textContent).toContain("The disk is full.");
+  expect(click).not.toHaveBeenCalled();
+
+  recordWorks = true;
+  await user.click(button("Try again"));
+  await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(savedRecord.preacher).toBe("Grace");
+
+  await user.click(screen.getByLabelText("Include the transcript"));
+  await user.click(button("PDF file"));
+  await vi.waitFor(() => expect(click).toHaveBeenCalled());
+  const link = click.mock.contexts[0] as HTMLAnchorElement;
+  expect(link.href).toContain("/services/s1/record/file.pdf?transcript=false");
+  click.mockRestore();
+});
+
+const sermon = (service: Service, title: string, text?: string): Sermon => ({
+  service,
+  title,
+  preacher: "",
+  topics: [],
+  lines: 3,
+  matches: text ? [{ where: "Transcript", text, spoken_at: null }] : [],
+  more: 0,
+});
+
+test("a sermon is found by its words and opens on its record", async () => {
+  sermons = [
+    sermon(sunday("s1", "c1", "Morning"), ""),
+    sermon(sunday("s2", "c1", "Evening"), "Living by grace", spoken),
+  ];
+  const user = await openService();
+  await user.click(button("Find a sermon"));
+  const list = await screen.findByRole("list", { name: "Sermons" });
+  expect(await within(list).findAllByRole("listitem")).toHaveLength(2);
+
+  await user.type(screen.getByLabelText("Words to find"), "grace{Enter}");
+  expect(await screen.findByText(/1 sermon has “grace”/)).toBeTruthy();
+  await user.click(within(list).getByRole("button", { name: /Living by grace/ }));
+
+  expect(await screen.findByRole("heading", { name: "Evening" })).toBeTruthy();
+  expect(await screen.findByLabelText("Sermon title")).toBeTruthy();
+});
+
+test("while listening, another sermon cannot be opened", async () => {
+  sermons = [sermon(sunday("s1", "c1", "Morning"), ""), sermon(sunday("s2", "c1", "Evening"), "")];
+  const user = await openService();
+  await startListening(user);
+  FakeSocket.latest.says({ type: "ready" });
+  await user.click(button("Find a sermon"));
+
+  await screen.findByRole("button", { name: /Evening/ });
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: /Evening/ }).disabled).toBe(true);
+  await user.click(screen.getByRole("button", { name: /Morning/ }));
+  // The words that arrived meanwhile are still there.
+  FakeSocket.latest.says({ type: "line", line: line("l9", "Karibuni.") });
+  await user.click(button("Live service"));
+  expect(shownLines()).toEqual(["Karibuni."]);
 });

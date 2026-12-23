@@ -1,4 +1,4 @@
-import { AudioLines, Plus } from "lucide-react";
+import { AudioLines, Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   type Church,
@@ -10,8 +10,9 @@ import {
 } from "./api";
 import { EntryForm, Field } from "./components/EntryForm";
 import { ServiceList } from "./components/ServiceList";
+import { SermonsPage } from "./components/SermonsPage";
 import { StatusBar } from "./components/StatusBar";
-import { Workspace } from "./components/Workspace";
+import { type Tab, Workspace } from "./components/Workspace";
 import { useHealth } from "./useHealth";
 import { useListening } from "./useListening";
 
@@ -44,6 +45,8 @@ export default function App() {
   const [services, setServices] = useState<Service[] | null>(null);
   const [serviceId, setServiceId] = useState<string | null>(null);
   const [adding, setAdding] = useState<"church" | "service" | null>(null);
+  const [tab, setTab] = useState<Tab>("live");
+  const [finding, setFinding] = useState(false);
   const [loadError, setLoadError] = useState("");
 
   const church = churches?.find((c) => c.id === churchId) ?? churches?.[0];
@@ -75,6 +78,7 @@ export default function App() {
     setServices(null);
     setServiceId(null);
     setAdding(null);
+    setFinding(false);
   }
 
   async function addChurch(values: FormData) {
@@ -148,6 +152,21 @@ export default function App() {
         </EntryForm>
       );
 
+    if (finding)
+      return (
+        <SermonsPage
+          key={church.id}
+          churchId={church.id}
+          onlyService={busy ? service.id : null}
+          onOpen={(id) => {
+            setServiceId(id);
+            setTab("record");
+            setFinding(false);
+          }}
+          onClose={() => setFinding(false)}
+        />
+      );
+
     return (
       <div className="grid w-full grid-cols-[minmax(0,1fr)] lg:grid-cols-[17rem_minmax(0,1fr)]">
         <ServiceList
@@ -161,6 +180,8 @@ export default function App() {
           church={church}
           service={service}
           listening={listening}
+          tab={tab}
+          onTab={setTab}
           onChurchChange={(changed) =>
             setChurches(churches.map((c) => (c.id === changed.id ? changed : c)))
           }
@@ -198,6 +219,11 @@ export default function App() {
               <Plus size={15} aria-hidden /> Add church
             </button>
           </div>
+        )}
+        {ready && service && !adding && !finding && (
+          <button className="button-quiet" onClick={() => setFinding(true)}>
+            <Search size={15} aria-hidden /> Find a sermon
+          </button>
         )}
       </header>
       <main className="flex min-h-0 flex-1 lg:overflow-y-auto">{mainArea()}</main>

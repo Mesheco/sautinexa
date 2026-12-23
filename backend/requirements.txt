@@ -8,3 +8,6 @@ pydantic-settings==2.16.4
 sherpa-onnx==2.0.4
 numpy==2.5.5; python_version >= "3.12"
 numpy==2.4.6; python_version < "3.12"
+# For saving sermon records as Word and PDF files.
+python-docx==1.2.0
+reportlab==5.2.0

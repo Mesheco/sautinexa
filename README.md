@@ -3,33 +3,35 @@
 SautiNexa will listen to a live sermon, find the Bible references, and let an operator approve
 each verse before it is projected.
 
-This is version 0.5.0. You can set up churches and services, listen to a microphone or mixer, and
+This is version 0.6.0. You can set up churches and services, listen to a microphone or mixer, and
 read and save a live transcript in English and Kiswahili. It finds the Bible passages that the
 speaker names or quotes, shows their exact text for you to approve, and projects what you choose.
+Afterwards, it keeps a record of each sermon, which you can search and save as a Word or PDF file.
 
 ## Update from an earlier version
 
 This keeps your churches and services. Do the steps in order, and stop if you see red text.
 
-**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.5.0.zip` to your
+**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.6.0.zip` to your
 Downloads folder, and do not open or extract it.
 
 **2. Copy your data somewhere safe.** In the VS Code terminal:
 
 ```powershell
-Copy-Item C:\Projects\sautinexa\backend\data C:\Projects\sautinexa-data-backup-0.5.0 -Recurse
+Copy-Item C:\Projects\sautinexa\backend\data C:\Projects\sautinexa-data-backup-0.6.0 -Recurse
 ```
 
 **3. Put the new files over the old ones.** The zip contains no database, so your data stays.
 
 ```powershell
-Expand-Archive "$HOME\Downloads\sautinexa-0.5.0.zip" C:\Projects -Force
+Expand-Archive "$HOME\Downloads\sautinexa-0.6.0.zip" C:\Projects -Force
 ```
 
 Both commands show no message when they work.
 
-**4. Install the new parts.** Skip this step if you already have version 0.2.0 or newer. It downloads
-about 500 MB once. If the internet drops, run it again and it continues.
+**4. Install the new parts.** This version needs two new libraries, for Word and PDF files, so do
+not skip this step. It needs internet. If you already have version 0.2.0 or newer, the speech models
+are not downloaded again.
 
 ```powershell
 cd C:\Projects\sautinexa
@@ -49,7 +51,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\start.ps1
 ```
 
-The bottom right corner of the dashboard should say Version 0.5.0.
+The bottom right corner of the dashboard should say Version 0.6.0.
 
 ## Listen to a service
 
@@ -121,6 +123,28 @@ the right to show.
 and set the width to 1920 and the height to 1080. The verse appears over your video. OBS must be on
 the same computer.
 
+## Keep a sermon record
+
+Choose the service, then press **Sermon record** beside its name. Everything here saves itself.
+
+1. Type the sermon title and the preacher.
+2. Press **Suggest topics and key points**. SautiNexa counts words to suggest topics, and picks up to
+   five sentences from the transcript that are typical of the whole sermon.
+3. Read the suggestions. Change or remove what does not fit, and add your own. Under each key point
+   you see whether it is **Word for word from the transcript** or **Written by hand**.
+4. Write a summary if you want one. SautiNexa does not write it for you.
+5. Under **Save as a file**, press **Word file** or **PDF file**. The transcript is included unless
+   you remove the tick. The file goes to your Downloads folder.
+
+The passages that you approved or projected are added by themselves, with their exact text.
+
+**Find a sermon**, at the top, lists every service of the church. Type a word, a topic, a preacher or
+a passage. `Warumi 8:28` also finds a service where Romans 8:28 was used in English. With several
+words, all of them must be in the same line.
+
+A saved file is no longer protected by SautiNexa. If a transcript has private matters in it, such as
+a prayer request, delete those lines or leave the transcript out before you share the file.
+
 ## Set up on Windows 11
 
 Do these steps in order. If a step shows red text, stop there and copy the whole message.
@@ -187,6 +211,7 @@ The last line should be `All checks passed.` Tests use a temporary database, not
 | `backend/app/speech/` | Finds speech in the audio and turns it into text |
 | `backend/app/scripture/` | Finds references and quotations, and checks that they exist |
 | `backend/app/presentation/` | Divides passages into slides, and keeps what is on the screen |
+| `backend/app/sermons/` | Key points, topics, search, and the Word and PDF files |
 | `backend/app/scripture/bibles/` | The Bible texts, and `bibles.json` with their licences |
 | `backend/models/` | The speech models. Downloaded by setup, and never sent to Git |
 | `backend/tools/` | Rebuilds the language table and the Bible files. You do not need it |
@@ -197,7 +222,7 @@ The last line should be `All checks passed.` Tests use a temporary database, not
 | `scripts/` | The PowerShell commands above |
 | `docs/architecture.md` | How the parts fit together, and why |
 | `docs/bible-versions.md` | Which Bibles are included, and how to get permission for others |
-| `docs/phase-1-report.md` to `docs/phase-5-report.md` | What was built and tested in each phase |
+| `docs/phase-1-report.md` to `docs/phase-6-report.md` | What was built and tested in each phase |
 
 With SautiNexa running, http://127.0.0.1:8000/docs lists every backend address and lets you try it.
 That page needs internet, because it loads its design from another website.

@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, StringConstraints
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
@@ -122,6 +122,70 @@ class StyleChange(BaseModel):
     theme: Literal["night", "blue", "green", "wine", "paper", "picture"] | None = None
     font: Literal["clean", "classic", "round"] | None = None
     text_size: Literal["medium", "large", "extra"] | None = None
+
+
+def trimmed(most: int, least: int = 0) -> type[str]:
+    return Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=least, max_length=most)
+    ]
+
+
+class RecordChange(BaseModel):
+    """Everything that a person can write about a sermon."""
+
+    title: trimmed(160) = ""
+    preacher: trimmed(120) = ""
+    summary: trimmed(20_000) = ""
+    topics: Annotated[list[trimmed(60, 1)], Field(max_length=20)] = []
+    key_points: Annotated[list[trimmed(500, 1)], Field(max_length=20)] = []
+
+
+class KeyPoint(BaseModel):
+    text: str
+    word_for_word: bool  # the transcript has exactly these words
+
+
+class PassageRead(BaseModel):
+    label: str
+    language: str
+    translation: str
+    verses: list[VerseRead]
+    projected: bool
+
+
+class RecordRead(BaseModel):
+    title: str
+    preacher: str
+    summary: str
+    topics: list[str]
+    key_points: list[KeyPoint]
+    passages: list[PassageRead]
+    lines: int  # how long the transcript is
+
+
+class RecordSuggestions(BaseModel):
+    topics: list[str]
+    key_points: list[str]
+
+
+class MatchRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    where: str
+    text: str
+    spoken_at: datetime | None
+
+
+class SermonRead(BaseModel):
+    """One sermon in the list, with the first places where the words were found."""
+
+    service: ServiceRead
+    title: str
+    preacher: str
+    topics: list[str]
+    lines: int
+    matches: list[MatchRead]
+    more: int  # matches that are not listed
 
 
 class SpeechStatus(BaseModel):

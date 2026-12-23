@@ -2,44 +2,68 @@ import { useState } from "react";
 import type { Church, Service } from "../api";
 import type { Listening } from "../useListening";
 import { useScreen } from "../useScreen";
+import { RecordPage } from "./RecordPage";
 import { ScreenPanel } from "./ScreenPanel";
 import { ScripturePanel } from "./ScripturePanel";
 import { TranscriptPanel } from "./TranscriptPanel";
+
+export type Tab = "live" | "record";
+const TABS: Record<Tab, string> = { live: "Live service", record: "Sermon record" };
 
 interface Props {
   church: Church;
   service: Service;
   listening: Listening;
+  tab: Tab;
+  onTab: (tab: Tab) => void;
   onChurchChange: (church: Church) => void;
 }
 
-/** Where the operator works during a service. */
-export function Workspace({ church, service, listening, onChurchChange }: Props) {
+/** Where the operator works: during the service, and on its record afterwards. */
+export function Workspace({ church, service, listening, tab, onTab, onChurchChange }: Props) {
   const [deletions, setDeletions] = useState(0);
   const { state, connected } = useScreen(church.id, "operator");
   return (
     <div className="flex min-h-0 flex-col p-4 lg:h-full">
-      <h1 className="mb-4 text-xl font-semibold wrap-anywhere">{service.name}</h1>
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-4 lg:max-xl:auto-rows-max lg:max-xl:overflow-y-auto xl:grid-cols-[minmax(0,1fr)_minmax(24rem,32rem)] xl:grid-rows-[minmax(0,1fr)]">
-        <div className="flex min-h-0 flex-col gap-4 xl:overflow-y-auto">
-          <TranscriptPanel
+      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+        <h1 className="text-xl font-semibold wrap-anywhere">{service.name}</h1>
+        <div className="flex gap-1">
+          {(Object.keys(TABS) as Tab[]).map((name) => (
+            <button
+              key={name}
+              aria-pressed={tab === name}
+              className="rounded-md px-3 py-1.5 text-muted hover:text-ink aria-pressed:bg-raised aria-pressed:font-medium aria-pressed:text-ink"
+              onClick={() => onTab(name)}
+            >
+              {TABS[name]}
+            </button>
+          ))}
+        </div>
+      </div>
+      {tab === "record" ? (
+        <RecordPage key={service.id} service={service} />
+      ) : (
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-4 lg:max-xl:auto-rows-max lg:max-xl:overflow-y-auto xl:grid-cols-[minmax(0,1fr)_minmax(24rem,32rem)] xl:grid-rows-[minmax(0,1fr)]">
+          <div className="flex min-h-0 flex-col gap-4 xl:overflow-y-auto">
+            <TranscriptPanel
+              key={service.id}
+              service={service}
+              listening={listening}
+              onDeleted={() => setDeletions((count) => count + 1)}
+            />
+            <ScreenPanel key={church.id} church={church} state={state} connected={connected} />
+          </div>
+          <ScripturePanel
             key={service.id}
+            church={church}
             service={service}
             listening={listening}
-            onDeleted={() => setDeletions((count) => count + 1)}
+            reload={deletions}
+            screen={state}
+            onChurchChange={onChurchChange}
           />
-          <ScreenPanel key={church.id} church={church} state={state} connected={connected} />
         </div>
-        <ScripturePanel
-          key={service.id}
-          church={church}
-          service={service}
-          listening={listening}
-          reload={deletions}
-          screen={state}
-          onChurchChange={onChurchChange}
-        />
-      </div>
+      )}
     </div>
   );
 }

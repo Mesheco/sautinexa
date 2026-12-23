@@ -53,6 +53,11 @@ touches the database. Both run on your own computer, so nothing needs the intern
 | The projector keeps its last slide if the connection drops | People should not see an error. After a restart of SautiNexa the screen starts empty, so last week's verse cannot appear. |
 | The projector is a browser window, and OBS opens the same page | No extra program is needed. It can move into the Tauri desktop app later. |
 | Pictures are kept in the database, and SVG is refused | A backup includes them. An SVG file can contain code. |
+| Key points are chosen from the transcript, not written by AI | A chosen sentence can be a poor choice, but it is never something that the preacher did not say. It works offline, in both languages, and needs no large download. A local AI model can be added later as another source of suggestions. |
+| Topics are found by counting words from a table | The same transcript always gives the same topics, and anyone can add a topic to `backend/app/sermons/topics.py`. |
+| "Word for word" is checked against the transcript each time | It cannot stay on a sentence that somebody changed. |
+| Search reads every line, without a search index | It is simple, and quick enough. `phase-6-report.md` has the times. |
+| Word and PDF are made from one list of paragraphs | Both files always say the same. |
 | Approving sends back what was on the screen | If a passage changed while the operator was reading, it is not approved. |
 
 ## Tables
@@ -64,7 +69,8 @@ added the language of each line, and how certain it is. Phase 4 added `bible_tra
 `bible_verses`, and `scripture_detections`, which keeps each passage, what was heard, what SautiNexa
 first understood, and the operator's decision. Each church also has its chosen Bibles.
 Phase 5 added `church_styles` and `church_images` for the design of the slides, and
-`projected_slides`, which keeps each passage that was shown, and when. The other tables in the product brief will be added in the phase that first uses them, so that each is
+`projected_slides`, which keeps each passage that was shown, and when. Phase 6 added
+`sermon_records`, one for each service, with the title, preacher, summary, topics and key points. The other tables in the product brief will be added in the phase that first uses them, so that each is
 designed around working features.
 
 Each service is read through its church, and a test checks that one church's list never shows
@@ -73,8 +79,8 @@ must exist before SautiNexa runs on a network or in the cloud.
 
 ## Libraries and licences
 
-These are the libraries we chose directly. Each was the newest version on 22 December 2026,
-except that Python 3.11 gets an older NumPy.
+These are the libraries we chose directly. Each was the newest version on the day it was
+added, 22 or 23 December 2026, except that Python 3.11 gets an older NumPy.
 
 | Library | Why we need it | Licence |
 | --- | --- | --- |
@@ -86,6 +92,8 @@ except that Python 3.11 gets an older NumPy.
 | websockets | Carries live audio and text | BSD-3-Clause |
 | sherpa-onnx | Runs the speech models | Apache-2.0 |
 | NumPy | Handles sound as numbers | BSD-3-Clause and others |
+| python-docx, with lxml | Writes Word files | MIT, BSD-3-Clause |
+| ReportLab, with Pillow and charset-normalizer | Writes PDF files | BSD, MIT-CMU, MIT |
 | React | Builds the dashboard | MIT |
 | Lucide | Icons | ISC |
 | Vite, Tailwind CSS, TypeScript | Build and style the dashboard | MIT, MIT, Apache-2.0 |
@@ -103,6 +111,9 @@ Speech models, downloaded by setup from the sherpa-onnx project on GitHub:
 short list of church words. That licence allows commercial use, but the product must credit FLEURS.
 The script is `backend/tools/build_language_table.py`.
 `kiswahili_example.wav` is three and a half seconds of one FLEURS recording, under the same licence.
+
+The PDF font is Gentium Plus by SIL International, under the SIL Open Font License. It may be sold as
+part of a product, but not by itself. Keep `backend/app/sermons/fonts/OFL.txt` beside it.
 
 Setup changes one part of the Omnilingual model, so that it writes only Latin letters. Its licence
 asks us to say so if we give the changed model to others.
