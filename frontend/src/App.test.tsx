@@ -6,6 +6,7 @@ import type {
   Backup,
   Bible,
   Church,
+  CloudState,
   Detection,
   RecordDraft,
   ScreenState,
@@ -40,6 +41,9 @@ let recordSaves: number;
 let recordWorks: boolean;
 let suggested: { lines: number; topics: string[]; key_points: string[] };
 let sermons: Sermon[];
+let cloud: CloudState;
+let cloudCalls: { url: string; data: unknown }[];
+let alreadyOnline: boolean;
 let backups: Backup[];
 let backupCalls: string[];
 let restoreProblem: string;
@@ -56,13 +60,25 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
     return reply(
       {
         status: databaseReady ? "ok" : "error",
-        version: "0.8.0",
+        version: "0.9.0",
         database: { connected: true, up_to_date: databaseReady, revision: null },
       },
       databaseReady ? 200 : 503,
     );
 
   if (url === "/api/speech") return reply({ auto: modelsInstalled, en: modelsInstalled, sw: modelsInstalled });
+  if (url.includes("/cloud")) {
+    if (options?.method && options.method !== "GET") cloudCalls.push({ url, data });
+    if (url.endsWith("/set-up")) {
+      if (alreadyOnline && !data.replace)
+        return reply({ detail: "This church is already online." }, 412);
+      cloud = { ...cloud, state: "on", good: true, message: "Sent 12 records." };
+    }
+    if (url.endsWith("/code")) return reply({ code: "SAUTINEXA1-secret" });
+    if (url.includes("/questions/")) cloud = { ...cloud, questions: [] };
+    if (url.endsWith("/join")) return reply(churches[0]);
+    return reply(cloud);
+  }
   if (url.startsWith("/api/backups")) {
     if (!options?.method || options.method === "GET")
       return reply({ folder: "C:\\Users\\lyn\\SautiNexa Backups", backups });
@@ -131,12 +147,12 @@ const backupOf = (kind: Backup["kind"]): Backup => ({
 
 const spoken = "Grace is not a reward for hard work.";
 
-function record(url: string, data: RecordDraft | null) {
+function record(url: string, data: Partial<RecordDraft> | null) {
   if (url.endsWith("/suggestions")) return reply(suggested);
   if (data) {
     if (!recordWorks) return reply({ detail: "The disk is full." }, 500);
     recordSaves += 1;
-    savedRecord = data;
+    savedRecord = { ...savedRecord, ...data };
   }
   return reply({
     ...savedRecord,
@@ -235,6 +251,17 @@ beforeEach(() => {
   deleteWorks = true;
   searchResults = [];
   screenCalls = [];
+  cloud = {
+    state: "off",
+    running: false,
+    message: "",
+    good: null,
+    received: 0,
+    last_synced_at: null,
+    questions: [],
+  };
+  cloudCalls = [];
+  alreadyOnline = false;
   backups = [];
   backupCalls = [];
   restoreProblem = "";
@@ -459,7 +486,7 @@ test("unplugging the microphone or losing the backend is explained", async () =>
 test("missing speech models are explained", async () => {
   modelsInstalled = false;
   await openService();
-  expect((await screen.findByRole("alert")).textContent).toContain("Backup and models");
+  expect((await screen.findByRole("alert")).textContent).toContain("Settings");
   expect(button("Start listening").disabled).toBe(true);
 });
 
@@ -884,7 +911,7 @@ test("the suggest button always answers", async () => {
 
 async function openSettings() {
   const user = await openService();
-  await user.click(button("Backup and models"));
+  await user.click(button("Settings"));
   await screen.findByText(/SautiNexa Backups/);
   return user;
 }
@@ -935,7 +962,7 @@ test("while listening, nothing can be restored", async () => {
   const user = await openService();
   await startListening(user);
   FakeSocket.latest.says({ type: "ready" });
-  await user.click(button("Backup and models"));
+  await user.click(button("Settings"));
   expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Restore" })).disabled).toBe(
     true,
   );
@@ -962,4 +989,71 @@ test("a missing speech model can be downloaded", async () => {
   await user.click(button("Download"));
   expect(await screen.findByText("Downloading, 40%")).toBeTruthy();
   expect(button("Download").disabled).toBe(true);
+});
+
+test("a church is put online only after somebody agrees", async () => {
+  const user = await openSettings();
+  await user.click(button("Put this church online"));
+  await user.type(screen.getByLabelText("Connection string from Neon"), "postgresql://a:b@c/d");
+  await user.click(button("Put online"));
+  expect(cloudCalls).toEqual([]); // the box is not ticked
+
+  await user.click(screen.getByRole("checkbox"));
+  await user.click(button("Put online"));
+  expect(await screen.findByText("Sent 12 records.")).toBeTruthy();
+  expect(cloudCalls[0].data).toMatchObject({ agreed: true, replace: false });
+
+  await user.click(button("Connect another computer"));
+  expect((await screen.findByLabelText<HTMLTextAreaElement>("Connection code")).value).toBe(
+    "SAUTINEXA1-secret",
+  );
+});
+
+test("a new code is made only when it is asked for", async () => {
+  alreadyOnline = true;
+  const user = await openSettings();
+  await user.click(button("Put this church online"));
+  await user.type(screen.getByLabelText("Connection string from Neon"), "postgresql://a:b@c/d");
+  await user.click(screen.getByRole("checkbox"));
+  await user.click(button("Put online"));
+  expect((await screen.findByRole("alert")).textContent).toContain("already online");
+  await user.click(button("Make a new code"));
+  expect(await screen.findByText("Sent 12 records.")).toBeTruthy();
+  expect(cloudCalls[1].data).toMatchObject({ replace: true });
+});
+
+test("the operator chooses between two titles", async () => {
+  cloud = {
+    ...cloud,
+    state: "on",
+    questions: [
+      {
+        id: "q1",
+        field: "title",
+        service: "Morning",
+        mine: "Grace",
+        theirs: "Neema",
+        device: "OFFICE-PC",
+      },
+    ],
+  };
+  const user = await openService();
+  await user.click(await screen.findByRole("button", { name: "Choose" }));
+  const list = await screen.findByRole("list", { name: "Questions" });
+  expect(within(list).getByText("Grace")).toBeTruthy();
+  await user.click(button("Keep the version from OFFICE-PC"));
+  expect(await screen.findByText(/^Saved\./)).toBeTruthy();
+  expect(cloudCalls).toEqual([
+    { url: "/api/churches/c1/cloud/questions/q1", data: { keep: "theirs" } },
+  ]);
+});
+
+test("only the changed part of a record is sent", async () => {
+  const user = await openRecord();
+  // Meanwhile, sync brings a preacher from another computer.
+  savedRecord = { ...savedRecord, preacher: "Pastor Amani" };
+  await user.type(await screen.findByLabelText("Sermon title"), "Neema");
+  await user.click(button("Live service"));
+  await vi.waitFor(() => expect(savedRecord.title).toBe("Neema"));
+  expect(savedRecord.preacher).toBe("Pastor Amani");
 });

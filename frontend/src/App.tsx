@@ -14,6 +14,7 @@ import { SermonsPage } from "./components/SermonsPage";
 import { SettingsPage } from "./components/SettingsPage";
 import { StatusBar } from "./components/StatusBar";
 import { type Tab, Workspace } from "./components/Workspace";
+import { CloudNotice } from "./components/CloudNotice";
 import { useHealth } from "./useHealth";
 import { useListening } from "./useListening";
 
@@ -114,7 +115,9 @@ export default function App() {
           message stays, copy the red text from the PowerShell window so it can be diagnosed.
         </Message>
       );
-    if (settings) return <SettingsPage listening={busy} onClose={() => setSettings(false)} />;
+    if (settings) return (
+        <SettingsPage church={church} listening={busy} onClose={() => setSettings(false)} />
+      );
     if (loadError) return <Message title="Your records did not load">{loadError}</Message>;
     if (!churches) return <p className="m-auto text-muted">Loading churches…</p>;
 
@@ -230,10 +233,13 @@ export default function App() {
         )}
         {ready && !settings && (
           <button className="button-quiet" onClick={() => setSettings(true)}>
-            <Settings size={15} aria-hidden /> Backup and models
+            <Settings size={15} aria-hidden /> Settings
           </button>
         )}
       </header>
+      {ready && church && !settings && (
+        <CloudNotice key={church.id} church={church} onOpen={() => setSettings(true)} />
+      )}
       <main className="flex min-h-0 flex-1 lg:overflow-y-auto">{mainArea()}</main>
       <StatusBar health={health} listening={busy} />
     </div>

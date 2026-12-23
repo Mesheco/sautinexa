@@ -11,3 +11,5 @@ numpy==2.4.6; python_version < "3.12"
 # For saving sermon records as Word and PDF files.
 python-docx==1.2.0
 reportlab==5.2.0
+# Connects to the online copy, if you use cloud sync.
+pg8000==1.31.8

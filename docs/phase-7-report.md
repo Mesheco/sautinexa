@@ -1,12 +1,11 @@
-# Phase 7 report, part 1: backups and speech models
+# Phase 7 report: backups, speech models and cloud sync
 
 23 December 2026, version 0.8.0
 
-Phase 7 has five parts. The offline database has been there since Phase 1. This version adds backup and
-recovery, and model management. **Cloud synchronisation and conflict resolution are not built yet.**
-They wait for a decision about where the online copy is kept.
+Part 1 is version 0.8.0, with backups and speech models. Part 2 is version 0.9.0, with cloud sync, and is
+at the end.
 
-## What is new
+## Part 1: what is new
 
 - **Backups:** automatic each day and before updates, or with a button. They can be saved to a USB
   drive and used on another computer.
@@ -16,7 +15,7 @@ They wait for a decision about where the online copy is kept.
 
 There are no new libraries and no new database tables.
 
-## Test results
+## Part 1: test results
 
 All of this ran on Linux with Python 3.13, Node.js 22, PowerShell 7.6 and Chrome. **Version 0.8.0 has
 not been run on Windows.**
@@ -34,7 +33,7 @@ not been run on Windows.**
 
 Not tested: a real power cut during a restore, and a database as large as a year of services.
 
-## Known limitations
+## Part 1: known limitations
 
 - A backup is not encrypted.
 - A restore replaces everything. It cannot bring back one church or one service.
@@ -42,7 +41,39 @@ Not tested: a real power cut during a restore, and a database as large as a year
   press Back up now.
 - Backups stay on this computer until somebody copies them elsewhere.
 
+## Part 2: cloud sync (0.9.0)
+
+- One church can be on several computers. Each works without internet, and changes are joined later.
+- When two people changed the same words, SautiNexa shows both versions and asks.
+- A computer can be disconnected, a code can be replaced, and the online copy can be deleted.
+- One new library, pg8000, and three new tables.
+
+## Part 2: test results
+
+On Linux, with PostgreSQL 16 on the same computer in place of Neon. **It has not been tested with Neon
+itself, on Windows, or on a slow connection.** Neon could not be reached from where we build.
+
+| Check | Result |
+| --- | --- |
+| Backend tests, including the real speech models | 367 of 367 passed |
+| The sync tests again, with real PostgreSQL | 21 of 21 passed |
+| Dashboard tests | 47 of 47 passed |
+| A church tried to read, change and add rows of another church | PostgreSQL refused |
+| Encrypted connection to a server with a wrong certificate | Refused, and nothing was sent |
+| Chrome: put a church online, joined from a second copy, and chose between two titles | Both had the chosen title |
+| Internet dropped at the end of a visit | Nothing was lost, and the next visit sent it |
+| A year of services: 104 services with 500 lines each | 2.8 seconds to send, 0.8 to compare, 29 MB online |
+
+Those times are without the internet. The first visit to Neon will take longer.
+
+## Part 2: known limitations
+
+- Anyone with a church's code can read and change all its records. There are no user accounts yet.
+- The online copy is not encrypted beyond what Neon does. Neon's staff could technically read it.
+- A new computer that already has its own services under the same church name cannot join.
+- If words are typed at the moment a connection drops, SautiNexa can ask about your own two versions.
+- Other open pages show new records only after you press Show them.
+
 ## Next task
 
-Cloud synchronisation: one church's records on two computers, with changes made offline sent later, and
-a choice for a person when both changed the same thing.
+Try sync with a real Neon database. Then Phase 8: web administration and the Android remote control.

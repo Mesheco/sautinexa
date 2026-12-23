@@ -13,10 +13,10 @@ const SAVE_AFTER_MS = 700;
 // older version could come back and replace newer words.
 let lastSave: Promise<void> = Promise.resolve();
 
-const withoutBlanks = (draft: RecordDraft): RecordDraft => ({
-  ...draft,
-  key_points: draft.key_points.filter((point) => point.trim()),
-});
+const withoutBlanks = (part: Partial<RecordDraft>): Partial<RecordDraft> =>
+  part.key_points
+    ? { ...part, key_points: part.key_points.filter((point) => point.trim()) }
+    : part;
 
 /** A sermon record that saves itself shortly after each change. */
 export function useRecord(service: Service) {
@@ -24,7 +24,8 @@ export function useRecord(service: Service) {
   const [draft, setDraft] = useState<RecordDraft | null>(null);
   const [problem, setProblem] = useState("");
   const [saved, setSaved] = useState(true);
-  const unsaved = useRef<RecordDraft | null>(null);
+  // Only the parts that changed here. Cloud sync may have changed the others meanwhile.
+  const unsaved = useRef<Partial<RecordDraft> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   /** Resolves to false when the words could not be saved. */
@@ -39,7 +40,7 @@ export function useRecord(service: Service) {
         setProblem("");
         setSaved(!unsaved.current);
       } catch (error) {
-        unsaved.current ??= sending; // something newer may have been typed meanwhile
+        unsaved.current = { ...sending, ...(unsaved.current ?? {}) }; // what is newer wins
         setProblem((error as Error).message);
       }
     });
@@ -67,9 +68,8 @@ export function useRecord(service: Service) {
 
   function change(part: Partial<RecordDraft>) {
     if (!draft) return;
-    const next = { ...draft, ...part };
-    setDraft(next);
-    unsaved.current = next;
+    setDraft({ ...draft, ...part });
+    unsaved.current = { ...unsaved.current, ...part };
     setSaved(false);
     clearTimeout(timer.current);
     timer.current = setTimeout(save, SAVE_AFTER_MS);

@@ -24,6 +24,7 @@ const KINDS: Record<Backup["kind"], string> = {
   manual: "Made by you",
   auto: "Automatic",
   "before-restore": "What a restore replaced",
+  "before-sync": "Before connecting to the cloud",
   added: "Added from a file",
 };
 

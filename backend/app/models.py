@@ -288,3 +288,45 @@ class SermonRecord(Base):
     # Sentences from the transcript, or a person's own words. The API says which is which.
     key_points: Mapped[list[str]] = mapped_column(JSON, default=list)
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now, onupdate=utc_now)
+
+
+class SyncLink(Base):
+    """A church that this computer keeps the same as its online copy.
+
+    These three tables never go into a backup. After a restore, SautiNexa must compare everything
+    again, or it would undo the restore. The secret code is in a separate file.
+    """
+
+    __tablename__ = "sync_links"
+
+    church_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    last_seq: Mapped[int] = mapped_column(default=0)  # how far we have read the online copy
+    last_synced_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
+class SyncRow(Base):
+    """A record as this computer and the online copy last agreed on it."""
+
+    __tablename__ = "sync_rows"
+
+    church_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), primary_key=True)
+    record_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    # Empty when both know that it was deleted.
+    data: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+
+
+class SyncConflict(Base):
+    """Two computers wrote different words in the same place, and a person must choose."""
+
+    __tablename__ = "sync_conflicts"
+    __table_args__ = (UniqueConstraint("church_id", "kind", "record_id", "field"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    church_id: Mapped[uuid.UUID]
+    kind: Mapped[str] = mapped_column(String(16))
+    record_id: Mapped[str] = mapped_column(String(40))
+    field: Mapped[str] = mapped_column(String(40))
+    theirs: Mapped[Any] = mapped_column(JSON)
+    device: Mapped[str] = mapped_column(String(120))  # the other computer
+    found_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)

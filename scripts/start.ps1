@@ -9,7 +9,7 @@ $vite = Join-Path $Frontend "node_modules/vite/bin/vite.js"
 if (-not (Test-Path $vite)) { throw "The dashboard is not set up yet. Run .\scripts\setup.ps1 first." }
 
 # An update can need new libraries. Say so here, instead of stopping with a Python error later.
-& $python -c "import importlib.util as u, sys; sys.exit(not all(map(u.find_spec, ['docx', 'reportlab'])))"
+& $python -c "import importlib.util as u, sys; sys.exit(not all(map(u.find_spec, ['docx', 'reportlab', 'pg8000'])))"
 if ($LASTEXITCODE -ne 0) { throw "This version needs new parts. Run .\scripts\setup.ps1 first." }
 
 foreach ($port in 8000, 5173) {

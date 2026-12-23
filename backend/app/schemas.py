@@ -131,7 +131,7 @@ def trimmed(most: int, least: int = 0) -> type[str]:
 
 
 class RecordChange(BaseModel):
-    """Everything that a person can write about a sermon."""
+    """What a person can write about a sermon. Leave a part out to keep it as it is."""
 
     title: trimmed(160) = ""
     preacher: trimmed(120) = ""
@@ -201,7 +201,7 @@ class BackupRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     name: str
-    kind: Literal["manual", "auto", "before-restore", "added"]
+    kind: Literal["manual", "auto", "before-restore", "before-sync", "added"]
     made_at: datetime
     size: int  # bytes
     app_version: str
@@ -233,6 +233,46 @@ class ModelList(BaseModel):
     models: list[ModelRead]
     free_space: int
     old_files: int  # bytes used by models that nothing needs now
+
+
+class CloudSetUp(BaseModel):
+    address: Annotated[str, StringConstraints(max_length=2000)]  # used once, and never saved
+    # The church knows that its records will be kept in another country.
+    agreed: Literal[True]
+    replace: bool = False
+
+
+class CloudJoin(BaseModel):
+    code: Annotated[str, StringConstraints(max_length=4000)]
+
+
+class CloudCode(BaseModel):
+    code: str
+
+
+class CloudAnswer(BaseModel):
+    keep: Literal["mine", "theirs"]
+
+
+class QuestionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    field: str
+    service: str
+    mine: str | list[str] | None
+    theirs: str | list[str] | None
+    device: str
+
+
+class CloudRead(BaseModel):
+    state: Literal["off", "paused", "on"]
+    running: bool
+    message: str
+    good: bool | None
+    received: int
+    last_synced_at: datetime | None
+    questions: list[QuestionRead]
 
 
 class DatabaseHealth(BaseModel):

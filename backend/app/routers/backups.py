@@ -74,7 +74,7 @@ def restore(name: str, request: Request) -> BackupRead | None:
     try:
         if state.stages.showing():
             raise HTTPException(409, "Clear the projector before you restore a backup.")
-        with explained():
+        with explained(), state.cloud.held():
             before = backup.restore(state.settings, name)
         state.stages.restyle()
     finally:

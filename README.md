@@ -3,29 +3,31 @@
 SautiNexa will listen to a live sermon, find the Bible references, and let an operator approve
 each verse before it is projected.
 
-This is version 0.8.0. You can set up churches and services, listen to a microphone or mixer, and
+This is version 0.9.0. You can set up churches and services, listen to a microphone or mixer, and
 read and save a live transcript in English and Kiswahili. It finds the Bible passages that the
 speaker names or quotes, shows their exact text for you to approve, and projects what you choose.
 Afterwards, it keeps a record of each sermon, which you can search and save as a Word or PDF file.
 It also backs up your records, and can put a backup back.
+If you want, it keeps a church the same on several computers.
 
 ## Update from an earlier version
 
 This keeps your churches and services. Do the steps in order, and stop if you see red text.
 
-**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.8.0.zip` to your
+**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.9.0.zip` to your
 Downloads folder, and do not open or extract it.
 
 **2. Put the new files over the old ones.** The zip contains no database, so your data stays.
 
 ```powershell
-Expand-Archive "$HOME\Downloads\sautinexa-0.8.0.zip" C:\Projects -Force
+Expand-Archive "$HOME\Downloads\sautinexa-0.9.0.zip" C:\Projects -Force
 ```
 
 It shows no message when it works.
 
-**3. Only if you come from a version before 0.7.0,** install the new parts. The English speech model
-is a download of about 480 MB. If the internet drops, run it again and it continues.
+**3. Install the new parts.** Do not skip this step. From 0.7.0 or 0.8.0 it is a small download. From an
+older version it also gets the English speech model, about 480 MB. If the internet drops, run it
+again and it continues.
 
 ```powershell
 cd C:\Projects\sautinexa
@@ -35,7 +37,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 The last line should be `Setup finished.`
 
-**4. Start it.** First it saves a backup of your data, and then it updates the database.
+**4. Start it.** It makes sure that there is a backup from today.
 
 ```powershell
 cd C:\Projects\sautinexa
@@ -43,8 +45,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\start.ps1
 ```
 
-Near the top you should see `Saved C:\Users\...\SautiNexa Backups\sautinexa-auto-...zip`. The
-bottom right corner of the dashboard should say Version 0.8.0.
+The bottom right corner of the dashboard should say Version 0.9.0.
 
 ## Listen to a service
 
@@ -144,7 +145,7 @@ a prayer request, delete those lines or leave the transcript out before you shar
 
 ## Back up and restore
 
-Press **Backup and models** at the top. SautiNexa makes a backup on each day that you start it, and
+Press **Settings** at the top. SautiNexa makes a backup on each day that you start it, and
 before an update changes the database. It keeps the newest 14 of these. Backups that you make
 yourself are never deleted.
 
@@ -166,6 +167,51 @@ Windows often copies Documents to OneDrive. To choose another folder, see `backe
 ```powershell
 .\scripts\restore.ps1
 ```
+
+## Cloud sync
+
+You need this only to use the same church on more than one computer. It is off until you turn it on.
+The records go to a private online database from Neon, a company outside Kenya.
+
+**Before you start,** ask the church. Kenya's Data Protection Act protects personal data, and a sermon
+can have names, prayer requests and what people believe. Tell people that records are kept abroad,
+and ask a lawyer before you offer this to other churches.
+
+**1. Make the database.** Go to https://neon.com and sign up for the Free plan, which needs no bank
+card. Press **New Project**, name it `sautinexa`, and choose **AWS Europe (Frankfurt)** as the region. It is
+probably the quickest from Kenya, and you cannot change it later.
+
+**2. Copy the connection string.** In the project, press **Connect**, show the password, and copy the line
+that starts with `postgresql://`. It opens the whole database, so do not send it to anybody.
+
+**3. Put the church online.** In SautiNexa, open **Settings**, press **Put this church online**, paste the
+line, tick the box and press **Put online**. It should say how many records it sent.
+
+**4. Connect another computer.** Press **Connect another computer** and copy the code. On the other
+computer, install SautiNexa, open **Settings**, press **I have a connection code** and paste it. The code
+is also a password, but it opens only this one church.
+
+After that it works by itself: after you start SautiNexa, about two minutes after you stop working, and
+every half hour. It waits while you are listening. Without internet, everything still works.
+
+**When two computers change the same thing:**
+
+| What changed | What happens |
+| --- | --- |
+| Different parts of a sermon record | Both are kept |
+| The same title, preacher, summary, topics or key points | SautiNexa shows both, and you choose |
+| Approved or rejected a passage | The latest decision stays |
+| A transcript line was deleted | It is deleted everywhere, for good |
+| The design of the slides | The version that was online first stays |
+
+If you lose a computer, press Disconnect, then Put this church online with the line from Neon, and
+**Make a new code**. The old code stops at once on every computer.
+
+After you restore a backup, sync is paused, so that it cannot undo the restore. Press **Connect again**
+when you are ready. Records that are only online then come back, and lines that were deleted stay deleted.
+
+The Free plan has monthly limits. SautiNexa is made to stay inside them, but if a limit is reached, sync
+stops until the next month, and your records stay on your computer.
 
 ## Look after the speech models
 
@@ -242,6 +288,7 @@ The last line should be `All checks passed.` Tests use a temporary database, not
 | `backend/app/speech/` | Finds speech in the audio and turns it into text |
 | `backend/app/scripture/` | Finds references and quotations, and checks that they exist |
 | `backend/app/presentation/` | Divides passages into slides, and keeps what is on the screen |
+| `backend/app/cloud/` | Cloud sync: the online copy, comparing, and joining changes |
 | `backend/app/backup.py` | Makes, checks and restores backups |
 | `backend/app/sermons/` | Key points, topics, search, and the Word and PDF files |
 | `backend/app/scripture/bibles/` | The Bible texts, and `bibles.json` with their licences |
@@ -250,6 +297,7 @@ The last line should be `All checks passed.` Tests use a temporary database, not
 | `backend/migrations/` | The history of changes to the database tables |
 | `backend/tests/` | Backend tests |
 | `backend/data/sautinexa.db` | Your data. Created by setup, and never sent to Git |
+| `backend/data/cloud-connections.json` | The codes for cloud sync. Secret, never in a backup or in Git |
 | `frontend/src/` | The React dashboard and its tests |
 | `scripts/` | The PowerShell commands above |
 | `docs/architecture.md` | How the parts fit together, and why |

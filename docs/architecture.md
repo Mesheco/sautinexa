@@ -63,6 +63,12 @@ touches the database. Both run on your own computer, so nothing needs the intern
 | Backups are outside the program's folder, and not in Documents | Deleting SautiNexa keeps them, and OneDrive does not upload them without anyone deciding so. |
 | Backups are not encrypted | A forgotten password would lose the records. The page and the README warn about it. |
 | Speech models are checked against known fingerprints | It finds a damaged file without internet. |
+| Sync compares records with what both sides last agreed on, instead of keeping a list of changes | Nothing is missed after a crash, a lost connection or a restore. A year of services takes about a second to compare. |
+| Two different versions of a person's words are never joined or chosen by the program | A person sees both and decides. |
+| Each church has its own database user, and PostgreSQL refuses other churches' rows | A mistake in SautiNexa cannot show one church's records to another. |
+| The online copy is one table of records, not a copy of every local table | Computers with slightly different versions can still share it. |
+| Sync visits the database rarely | Each visit wakes Neon for five minutes, and the free plan has 100 working hours a month. |
+| The connection code is in its own file | It never gets into a backup, which is not encrypted. |
 | Approving sends back what was on the screen | If a passage changed while the operator was reading, it is not approved. |
 
 ## Tables
@@ -75,7 +81,9 @@ added the language of each line, and how certain it is. Phase 4 added `bible_tra
 first understood, and the operator's decision. Each church also has its chosen Bibles.
 Phase 5 added `church_styles` and `church_images` for the design of the slides, and
 `projected_slides`, which keeps each passage that was shown, and when. Phase 6 added
-`sermon_records`, one for each service, with the title, preacher, summary, topics and key points. The other tables in the product brief will be added in the phase that first uses them, so that each is
+`sermon_records`, one for each service, with the title, preacher, summary, topics and key points. Phase 7 added
+`sync_links`, `sync_rows` and `sync_conflicts`, which say what this computer and the online copy last
+agreed on, and what a person must decide. The other tables in the product brief will be added in the phase that first uses them, so that each is
 designed around working features.
 
 Each service is read through its church, and a test checks that one church's list never shows
@@ -99,6 +107,7 @@ added, 22 or 23 December 2026, except that Python 3.11 gets an older NumPy.
 | NumPy | Handles sound as numbers | BSD-3-Clause and others |
 | python-docx, with lxml | Writes Word files | MIT, BSD-3-Clause |
 | ReportLab, with Pillow and charset-normalizer | Writes PDF files | BSD, MIT-CMU, MIT |
+| pg8000, with scramp, asn1crypto and python-dateutil | Connects to the online database | BSD-3-Clause, MIT-0, MIT, BSD-3-Clause |
 | React | Builds the dashboard | MIT |
 | Lucide | Icons | ISC |
 | Vite, Tailwind CSS, TypeScript | Build and style the dashboard | MIT, MIT, Apache-2.0 |

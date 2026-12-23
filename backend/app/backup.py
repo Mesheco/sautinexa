@@ -32,11 +32,12 @@ from app.config import APP_VERSION, Settings
 from app.database import alembic_config, applied_revision, build_engine, latest_revision
 from app.scripture.bible import load_bibles
 
-# Why a backup was made. "before-restore" is the copy of what a restore replaced.
-Kind = Literal["manual", "auto", "before-restore", "added"]
+# Why a backup was made. "before-restore" is the copy of what a restore replaced, and "before-sync"
+# is from just before a church was connected to its online copy.
+Kind = Literal["manual", "auto", "before-restore", "before-sync", "added"]
 NAME = re.compile(rf"sautinexa-({'|'.join(get_args(Kind))})-(\d{{8}}-\d{{6}})(-\d+)?\.zip")
 # Older ones are deleted. Backups that a person made or added are always kept.
-KEEP = {"auto": 14, "before-restore": 5}
+KEEP = {"auto": 14, "before-restore": 5, "before-sync": 5}
 DATABASE, DESCRIPTION = "sautinexa.db", "backup.json"
 FORMAT = 1
 MAX_DATABASE_BYTES = 2_000_000_000
@@ -178,7 +179,11 @@ def make_backup(settings: Settings, kind: Kind) -> Backup:
                     saved.execute("DELETE FROM bible_verses")
                     # An empty version makes SautiNexa load the text again after a restore.
                     saved.execute("UPDATE bible_translations SET version = ''")
-                    saved.commit()
+                # After a restore, everything must be compared with the online copy again.
+                for table in ("sync_links", "sync_rows", "sync_conflicts"):
+                    if has_table(saved, table):
+                        saved.execute(f"DELETE FROM {table}")
+                saved.commit()
                 saved.execute("VACUUM")
                 counts = count(saved)
         except sqlite3.OperationalError as error:

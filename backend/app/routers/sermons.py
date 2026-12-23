@@ -82,7 +82,7 @@ def read_record(service: CurrentService, session: DbSession) -> RecordRead:
 @router.put(f"{SERVICE}/record")
 def save_record(data: RecordChange, service: CurrentService, session: DbSession) -> RecordRead:
     record = record_of(session, service)
-    for key, value in data.model_dump().items():
+    for key, value in data.model_dump(exclude_unset=True).items():
         setattr(record, key, value)
     session.add(record)
     session.commit()

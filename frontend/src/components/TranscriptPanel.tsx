@@ -182,8 +182,7 @@ export function TranscriptPanel({ service, listening, onDeleted }: Props) {
       )}
       {speech && !speech[language] && (
         <p role="alert" className="border-b border-line px-4 py-2 text-alert">
-          A speech model for this choice is not installed. Press “Backup and models” at the top of
-          the page, then Download.
+          A speech model for this choice is not installed. Press “Settings” at the top of the page, then Download.
         </p>
       )}
       {problem && (

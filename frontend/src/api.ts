@@ -156,7 +156,7 @@ export interface Sermon {
 export interface Backup {
   name: string;
   /** "before-restore" is the copy of what a restore replaced. "added" came from another place. */
-  kind: "manual" | "auto" | "before-restore" | "added";
+  kind: "manual" | "auto" | "before-restore" | "before-sync" | "added";
   made_at: string;
   size: number;
   app_version: string;
@@ -187,6 +187,40 @@ export interface SpeechModels {
   old_files: number;
 }
 
+/** Words that two computers wrote differently. A list for topics and key points. */
+export interface CloudQuestion {
+  id: string;
+  field: "name" | "location" | "title" | "preacher" | "summary" | "topics" | "key_points";
+  /** Empty for the church itself. */
+  service: string;
+  mine: string | string[] | null;
+  theirs: string | string[] | null;
+  /** The name of the other computer. */
+  device: string;
+}
+
+export interface CloudState {
+  /** "paused" after a restore, until somebody connects again. */
+  state: "off" | "paused" | "on";
+  running: boolean;
+  message: string;
+  good: boolean | null;
+  /** Records that arrived since SautiNexa started. */
+  received: number;
+  last_synced_at: string | null;
+  questions: CloudQuestion[];
+}
+
+/** A refusal from the backend, in words for the operator. */
+export class Refusal extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 async function request<T>(
   path: string,
   body?: unknown,
@@ -203,7 +237,8 @@ async function request<T>(
   if (response?.ok) return response.json();
 
   const problem = await response?.json().catch(() => null);
-  if (typeof problem?.detail === "string") throw new Error(problem.detail);
+  if (response && typeof problem?.detail === "string")
+    throw new Refusal(problem.detail, response.status);
   throw new Error(
     problem ? "SautiNexa could not accept those details." : "The SautiNexa backend did not answer.",
   );
@@ -314,7 +349,7 @@ export const projectorAddress = (churchId: string, view: "projector" | "obs") =>
 export const getRecord = (service: Service) =>
   request<SermonRecord>(`${servicePath(service)}/record`);
 
-export const saveRecord = (service: Service, draft: RecordDraft) =>
+export const saveRecord = (service: Service, draft: Partial<RecordDraft>) =>
   request<SermonRecord>(`${servicePath(service)}/record`, draft, "PUT");
 
 export const suggestForRecord = (service: Service) =>
@@ -353,3 +388,29 @@ export const removeModel = (model: SpeechModel) =>
 
 export const removeOldModels = () =>
   request<SpeechModels>("/models/old-files", undefined, "DELETE");
+
+const cloudPath = (church: Church) => `/churches/${church.id}/cloud`;
+
+export const getCloud = (church: Church) => request<CloudState>(cloudPath(church));
+
+/** The address is used once and not saved. Status 412 means that the church is already online. */
+export const setUpCloud = (church: Church, address: string, replace: boolean) =>
+  request<CloudState>(`${cloudPath(church)}/set-up`, { address, replace, agreed: true }, "PUT");
+
+export const joinCloud = (code: string) => request<Church>("/cloud/join", { code }, "PUT");
+
+export const getCloudCode = (church: Church) =>
+  request<{ code: string }>(`${cloudPath(church)}/code`, undefined, "PUT");
+
+export const syncCloud = (church: Church) =>
+  request<CloudState>(`${cloudPath(church)}/sync`, undefined, "PUT");
+
+export const answerCloud = (church: Church, question: CloudQuestion, keep: "mine" | "theirs") =>
+  request<CloudState>(`${cloudPath(church)}/questions/${question.id}`, { keep }, "PUT");
+
+export const disconnectCloud = (church: Church, deleteCopy: boolean) =>
+  request<CloudState>(
+    `${cloudPath(church)}${deleteCopy ? "/online-copy" : ""}`,
+    undefined,
+    "DELETE",
+  );

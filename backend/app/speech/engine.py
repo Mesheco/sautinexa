@@ -288,8 +288,8 @@ class SpeechEngine:
                 return
             if not self.installed(language):
                 raise SpeechError(
-                    "The speech models are not installed. Open Backup and models at the top of "
-                    "the page, and press Download beside each missing one."
+                    "The speech models are not installed. Open Settings at the top of the "
+                    "page, and press Download beside each missing one."
                 )
             try:
                 self._recognisers[language] = self._create(language)

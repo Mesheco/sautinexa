@@ -9,10 +9,21 @@ from fastapi import FastAPI
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.cloud.sync import CloudSync
 from app.config import APP_VERSION, Settings
 from app.database import build_engine
 from app.presentation.stage import Stages
-from app.routers import backups, churches, health, models, screen, scripture, sermons, transcripts
+from app.routers import (
+    backups,
+    churches,
+    cloud,
+    health,
+    models,
+    screen,
+    scripture,
+    sermons,
+    transcripts,
+)
 from app.scripture.bible import LibraryShelf, load_bibles
 from app.speech.engine import SpeechEngine
 from app.speech.manager import ModelManager
@@ -31,7 +42,9 @@ def create_app(settings: Settings | None = None, speech: SpeechEngine | None = N
         except (SQLAlchemyError, OSError, ValueError, KeyError):
             # Listening still works without them, and the scripture panel says what is missing.
             logger.exception("The Bibles could not be loaded")
+        app.state.cloud.start()
         yield
+        app.state.cloud.stop()
         engine.dispose()
 
     app = FastAPI(title="SautiNexa", version=APP_VERSION, lifespan=lifespan)
@@ -45,6 +58,7 @@ def create_app(settings: Settings | None = None, speech: SpeechEngine | None = N
     app.state.models = ModelManager(
         settings.models_dir, app.state.speech.unload, app.state.listening_lock
     )
+    app.state.cloud = CloudSync(engine, settings, app.state.stages, app.state.listening_lock)
     # There is no sign-in yet, so only answer requests addressed to this computer.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     app.include_router(health.router)
@@ -54,6 +68,7 @@ def create_app(settings: Settings | None = None, speech: SpeechEngine | None = N
     app.include_router(screen.router)
     app.include_router(sermons.router)
     app.include_router(backups.router)
+    app.include_router(cloud.router)
     app.include_router(models.router)
     return app
 
