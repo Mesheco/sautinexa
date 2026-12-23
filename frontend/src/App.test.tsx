@@ -36,6 +36,7 @@ let searchResults: SearchResult[];
 let savedRecord: RecordDraft;
 let recordSaves: number;
 let recordWorks: boolean;
+let suggested: { lines: number; topics: string[]; key_points: string[] };
 let sermons: Sermon[];
 let screenCalls: { url: string; method?: string; data: unknown }[];
 
@@ -49,7 +50,7 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
     return reply(
       {
         status: databaseReady ? "ok" : "error",
-        version: "0.6.0",
+        version: "0.6.1",
         database: { connected: true, up_to_date: databaseReady, revision: null },
       },
       databaseReady ? 200 : 503,
@@ -99,7 +100,7 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
 const spoken = "Grace is not a reward for hard work.";
 
 function record(url: string, data: RecordDraft | null) {
-  if (url.endsWith("/suggestions")) return reply({ topics: ["Grace"], key_points: [spoken] });
+  if (url.endsWith("/suggestions")) return reply(suggested);
   if (data) {
     if (!recordWorks) return reply({ detail: "The disk is full." }, 500);
     recordSaves += 1;
@@ -205,6 +206,7 @@ beforeEach(() => {
   savedRecord = { title: "", preacher: "", summary: "", topics: [], key_points: [] };
   recordSaves = 0;
   recordWorks = true;
+  suggested = { lines: 12, topics: ["Grace"], key_points: [spoken] };
   sermons = [];
   closeMicrophone.mockClear();
   vi.mocked(openMicrophone).mockImplementation(async (_deviceId, events) => {
@@ -826,4 +828,20 @@ test("while listening, another sermon cannot be opened", async () => {
   FakeSocket.latest.says({ type: "line", line: line("l9", "Karibuni.") });
   await user.click(button("Live service"));
   expect(shownLines()).toEqual(["Karibuni."]);
+});
+
+test("the suggest button always answers", async () => {
+  const user = await openRecord();
+  const press = () => user.click(button("Suggest topics and key points"));
+  suggested = { lines: 0, topics: [], key_points: [] };
+  await press();
+  expect(await screen.findByText(/no transcript yet/)).toBeTruthy();
+  suggested = { lines: 1, topics: [], key_points: [] };
+  await press();
+  expect(await screen.findByText(/has only 1 line,/)).toBeTruthy();
+  suggested = { lines: 12, topics: ["Grace"], key_points: [spoken] };
+  await press();
+  expect(await screen.findByText("Added 1 topic and 1 key point below.")).toBeTruthy();
+  await press();
+  expect(await screen.findByText(/Nothing new/)).toBeTruthy();
 });

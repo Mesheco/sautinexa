@@ -139,9 +139,12 @@ def test_quoted_scripture_is_not_a_key_point(client, service):
 
 
 def test_a_short_transcript_gives_no_suggestions(client, service):
-    assert client.get(f"{service}/record/suggestions").json() == {"topics": [], "key_points": []}
+    nothing = {"topics": [], "key_points": []}
+    assert client.get(f"{service}/record/suggestions").json() == {"lines": 0, **nothing}
     speak(client, service, "Welcome everybody to the house of the Lord today.")
-    assert client.get(f"{service}/record/suggestions").json() == {"topics": [], "key_points": []}
+    assert client.get(f"{service}/record/suggestions").json() == {"lines": 1, **nothing}
+    speak(client, service, SERMON[2])
+    assert len(client.get(f"{service}/record/suggestions").json()["key_points"]) == 1
 
 
 def test_kiswahili_sermons_get_kiswahili_topics():

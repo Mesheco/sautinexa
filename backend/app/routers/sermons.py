@@ -94,9 +94,10 @@ def suggest(request: Request, service: CurrentService, session: DbSession) -> Re
     """Ideas from the transcript. Nothing is saved until the operator keeps it."""
     lines = [(line.text, line.language) for line in transcript(session, service.id)]
     if not lines:
-        return RecordSuggestions(topics=[], key_points=[])
+        return RecordSuggestions(lines=0, topics=[], key_points=[])
     quotes = request.app.state.library.open().quotes
     return RecordSuggestions(
+        lines=len(lines),
         topics=suggest_topics(lines),
         key_points=choose_highlights(
             lines, lambda text, language: quotes[language].find(split_words(text)) is not None

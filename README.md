@@ -3,7 +3,7 @@
 SautiNexa will listen to a live sermon, find the Bible references, and let an operator approve
 each verse before it is projected.
 
-This is version 0.6.0. You can set up churches and services, listen to a microphone or mixer, and
+This is version 0.6.1. You can set up churches and services, listen to a microphone or mixer, and
 read and save a live transcript in English and Kiswahili. It finds the Bible passages that the
 speaker names or quotes, shows their exact text for you to approve, and projects what you choose.
 Afterwards, it keeps a record of each sermon, which you can search and save as a Word or PDF file.
@@ -12,25 +12,25 @@ Afterwards, it keeps a record of each sermon, which you can search and save as a
 
 This keeps your churches and services. Do the steps in order, and stop if you see red text.
 
-**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.6.0.zip` to your
+**1. Stop SautiNexa.** Press `Ctrl+C` in its terminal. Download `sautinexa-0.6.1.zip` to your
 Downloads folder, and do not open or extract it.
 
 **2. Copy your data somewhere safe.** In the VS Code terminal:
 
 ```powershell
-Copy-Item C:\Projects\sautinexa\backend\data C:\Projects\sautinexa-data-backup-0.6.0 -Recurse
+Copy-Item C:\Projects\sautinexa\backend\data C:\Projects\sautinexa-data-backup-0.6.1 -Recurse
 ```
 
 **3. Put the new files over the old ones.** The zip contains no database, so your data stays.
 
 ```powershell
-Expand-Archive "$HOME\Downloads\sautinexa-0.6.0.zip" C:\Projects -Force
+Expand-Archive "$HOME\Downloads\sautinexa-0.6.1.zip" C:\Projects -Force
 ```
 
 Both commands show no message when they work.
 
-**4. Install the new parts.** This version needs two new libraries, for Word and PDF files, so do
-not skip this step. It needs internet. If you already have version 0.2.0 or newer, the speech models
+**4. Install the new parts.** Skip this step if you already have version 0.6.0. Otherwise it is
+needed, because the Word and PDF files use two new libraries. It needs internet. If you already have version 0.2.0 or newer, the speech models
 are not downloaded again.
 
 ```powershell
@@ -51,7 +51,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\start.ps1
 ```
 
-The bottom right corner of the dashboard should say Version 0.6.0.
+The bottom right corner of the dashboard should say Version 0.6.1.
 
 ## Listen to a service
 

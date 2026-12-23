@@ -45,6 +45,12 @@ ourselves, one in each language. The key points were on the subject. The first v
 about switching off phones, so we changed the rule. A real sermon, with mistakes in the transcript,
 will give weaker results.
 
+## Changed in 0.6.1
+
+On 23 December, lyn reported that the Suggest button did not respond. It was grey without a
+transcript, and a short transcript gave only a faint message. Now it can always be pressed and
+says clearly what happened. Two full sentences are enough for one key point.
+
 ## Known limitations
 
 - Topics come from a table of 28 subjects, found by counting words. A Kiswahili speaker should check

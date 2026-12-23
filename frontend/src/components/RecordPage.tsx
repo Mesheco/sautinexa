@@ -38,6 +38,24 @@ function AddBox(props: {
   );
 }
 
+const count = (number: number, thing: string) => `${number} ${thing}${number === 1 ? "" : "s"}`;
+
+/** What to say after Suggest, so that the button never seems to do nothing. */
+function result(
+  lines: number,
+  newTopics: number,
+  newPoints: number,
+  ideas: { topics: string[]; key_points: string[] },
+): string {
+  if (lines === 0)
+    return "This service has no transcript yet. Open Live service, press Start listening and speak, then try again.";
+  if (newTopics || newPoints)
+    return `Added ${count(newTopics, "topic")} and ${count(newPoints, "key point")} below.`;
+  if (ideas.topics.length || ideas.key_points.length)
+    return "Nothing new. The suggestions are already in the lists below.";
+  return `The transcript has only ${count(lines, "line")}, which is too short. Speak a few more full sentences in Live service, then try again.`;
+}
+
 /** What the church keeps about one sermon. */
 export function RecordPage({ service }: { service: Service }) {
   const { record, draft, problem, saved, change, save } = useRecord(service);
@@ -70,12 +88,7 @@ export function RecordPage({ service }: { service: Service }) {
           topics: [...topics, ...newTopics].slice(0, MOST_ITEMS),
           key_points: [...points, ...newPoints].slice(0, MOST_ITEMS),
         });
-      else
-        setMessage(
-          ideas.key_points.length
-            ? "There are no new suggestions."
-            : "The transcript is too short for suggestions.",
-        );
+      setMessage(result(ideas.lines, newTopics.length, newPoints.length, ideas));
     } catch (error) {
       setMessage((error as Error).message);
     }
@@ -133,17 +146,17 @@ export function RecordPage({ service }: { service: Service }) {
           <div className="flex flex-wrap items-center gap-3 rounded-md bg-raised px-3 py-2.5">
             <button
               className="button-quiet"
-              disabled={suggesting || record.lines === 0}
+              disabled={suggesting}
               onClick={suggest}
             >
               <Lightbulb size={15} aria-hidden />
               {suggesting ? "Reading the transcript…" : "Suggest topics and key points"}
             </button>
-            <p role="status" className="min-w-48 flex-1 text-muted">
-              {message ||
-                (record.lines === 0
-                  ? "Suggestions need a transcript, and this service has none yet."
-                  : "Read them before you share them. SautiNexa can choose badly.")}
+            <p
+              role="status"
+              className={`min-w-48 flex-1 ${message ? "font-medium text-gold" : "text-muted"}`}
+            >
+              {message || "Read them before you share them. SautiNexa can choose badly."}
             </p>
           </div>
 

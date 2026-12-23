@@ -283,7 +283,7 @@ export const saveRecord = (service: Service, draft: RecordDraft) =>
   request<SermonRecord>(`${servicePath(service)}/record`, draft, "PUT");
 
 export const suggestForRecord = (service: Service) =>
-  request<{ topics: string[]; key_points: string[] }>(
+  request<{ lines: number; topics: string[]; key_points: string[] }>(
     `${servicePath(service)}/record/suggestions`,
   );
 

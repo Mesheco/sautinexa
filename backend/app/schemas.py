@@ -164,6 +164,7 @@ class RecordRead(BaseModel):
 
 
 class RecordSuggestions(BaseModel):
+    lines: int  # how long the transcript is now
     topics: list[str]
     key_points: list[str]
 

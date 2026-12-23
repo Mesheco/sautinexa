@@ -5,6 +5,7 @@ arithmetic, not AI, so it needs no internet and cannot put words in the preacher
 still choose badly, so the operator decides what stays.
 """
 
+import math
 import re
 from collections import Counter
 from collections.abc import Callable
@@ -17,6 +18,7 @@ MOST = 5
 FEWEST_WORDS, MOST_WORDS = 6, 45
 MOST_LETTERS = 500  # what the record accepts
 FEWEST_MEANINGFUL = 4
+FEWEST_SENTENCES = 2  # one sentence has nothing to be compared with
 SENTENCES_FOR_EACH = 3  # a short talk gets fewer points
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 # How much a sentence loses for saying what an earlier point already says.
@@ -85,9 +87,9 @@ def choose_highlights(
         if usable(text) and not is_scripture(text, language)
     ]
     candidates = list(dict.fromkeys(candidates))
-    wanted = min(MOST, len(candidates) // SENTENCES_FOR_EACH)
-    if not wanted:
+    if len(candidates) < FEWEST_SENTENCES:
         return []
+    wanted = min(MOST, math.ceil(len(candidates) / SENTENCES_FOR_EACH))
 
     counted = [pieces(text) for text in candidates]
     seen_in = Counter(piece for counts in counted for piece in counts)
