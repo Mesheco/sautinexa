@@ -184,6 +184,8 @@ class TranscriptSegment(Base):
     language: Mapped[str] = mapped_column(String(8))
     # Empty when the operator chose the language.
     language_confidence: Mapped[float | None]
+    # What SautiNexa first wrote. Empty unless a person corrected the line.
+    heard: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
 
 
@@ -307,6 +309,67 @@ class SermonRecord(Base):
     # Sentences from the transcript, or a person's own words. The API says which is which.
     key_points: Mapped[list[str]] = mapped_column(JSON, default=list)
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now, onupdate=utc_now)
+
+
+# How SautiNexa performed. These three belong to the computer that measured, so they do not sync.
+# They hold no words from a sermon.
+
+
+class ListeningMeasurement(Base):
+    """What one press of Start listening asked of the computer."""
+
+    __tablename__ = "listening_measurements"
+
+    audio_session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("audio_sessions.id", ondelete="CASCADE"), primary_key=True
+    )
+    app_version: Mapped[str] = mapped_column(String(20))
+    audio_seconds: Mapped[float]
+    # For each piece of speech, from its end until its words and passages were ready.
+    delays_ms: Mapped[list[int]] = mapped_column(JSON)
+    cpu_percent: Mapped[float]
+    memory_mb: Mapped[int]
+    cores: Mapped[int]
+    computer_memory_mb: Mapped[int]
+
+
+class VoiceTest(Base):
+    """Somebody read a known text aloud, and SautiNexa counted its mistakes."""
+
+    __tablename__ = "voice_tests"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    church_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("churches.id", ondelete="CASCADE"), index=True
+    )
+    made_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    app_version: Mapped[str] = mapped_column(String(20))
+    reading: Mapped[str] = mapped_column(String(16))  # see app/pilot/readings.py
+    language: Mapped[str] = mapped_column(String(8))  # what the operator chose: en, sw or auto
+    model: Mapped[str] = mapped_column(String(80))
+    microphone: Mapped[str] = mapped_column(String(200))
+    total: Mapped[int]  # words or passages in the text
+    mistakes: Mapped[int]  # wrong, missing and extra words, or passages that were missed
+    wrong_passages: Mapped[int]  # passages that nobody said
+    typical_delay_ms: Mapped[int | None]
+
+
+class ServiceCheck(Base):
+    """What only a person could count in a service."""
+
+    __tablename__ = "service_checks"
+    __table_args__ = (
+        CheckConstraint("missed >= 0", name="missed_not_negative"),
+        CheckConstraint("wrong_on_screen >= 0", name="wrong_not_negative"),
+    )
+
+    service_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("services.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Passages that the speaker named or read, and SautiNexa did not show.
+    missed: Mapped[int | None]
+    # Wrong passages that the congregation saw.
+    wrong_on_screen: Mapped[int | None]
 
 
 class SyncLink(Base):

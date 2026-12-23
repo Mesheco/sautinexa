@@ -29,6 +29,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.access.rules import AWAY, from_our_page
+from app.config import HOW_TO_REPAIR
 from app.models import utc_now
 
 logger = logging.getLogger(__name__)
@@ -195,7 +196,7 @@ class Door:
             self.problem = ""
             if not (self._dashboard / "index.html").is_file():
                 self.problem = (
-                    "The page for phones is missing. Close SautiNexa and run .\\scripts\\setup.ps1."
+                    f"The page for phones is missing. Close SautiNexa and {HOW_TO_REPAIR}."
                 )
                 return
             listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

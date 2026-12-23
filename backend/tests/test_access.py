@@ -119,7 +119,7 @@ def every_address(app):
 def test_every_address_has_a_rule_and_every_rule_an_address(client):
     live = {rule for rule in RULES if rule.startswith("WS ")}
     assert set(every_address(client.app)) == set(RULES) - live
-    assert len(live) == 2
+    assert len(live) == 3
 
 
 def fill(path, service):

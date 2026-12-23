@@ -9,7 +9,7 @@ from app.database import build_engine
 from app.models import Base, UtcDateTime
 
 config = context.config
-if config.config_file_name:
+if config.config_file_name and not config.attributes.get("quiet"):
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 

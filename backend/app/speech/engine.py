@@ -11,7 +11,7 @@ from typing import Any
 
 import numpy as np
 
-from app.config import Settings
+from app.config import HOW_TO_REPAIR, Settings
 from app.speech.language import Language, Listen, Word, evidence, find_languages
 from app.speech.models import ENGLISH_MODEL, KISWAHILI_MODEL, VOICE_DETECTOR
 
@@ -150,7 +150,8 @@ def load_library() -> Any:
         import sherpa_onnx
     except ImportError as error:
         raise SpeechError(
-            f"The speech library did not load. Run .\\scripts\\setup.ps1 again. Details: {error}"
+            f"The speech library did not load. Close SautiNexa and {HOW_TO_REPAIR}. "
+            f"Details: {error}"
         ) from error
     return sherpa_onnx
 

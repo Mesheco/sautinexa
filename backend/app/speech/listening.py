@@ -4,15 +4,27 @@ import logging
 import queue
 import threading
 import time
+from collections import deque
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
+from app.pilot.meter import Meter, Use
 from app.speech.engine import SAMPLE_RATE, Line, SpeechEngine, Utterance, read_pcm
 from app.speech.language import Language, Listen
 
 logger = logging.getLogger(__name__)
 
 Notify = Callable[[dict[str, Any]], None]
+
+
+@dataclass(frozen=True)
+class Measured:
+    """How well the computer kept up."""
+
+    audio_seconds: float
+    delays_ms: tuple[int, ...]  # from the end of each piece of speech until it was dealt with
+    use: Use
 
 
 class Listening:
@@ -35,7 +47,11 @@ class Listening:
         self._save = save
         self._notify = notify
         self._find_scripture = find_scripture
-        self._audio: queue.Queue[bytes | None] = queue.Queue()
+        self._audio: queue.Queue[tuple[bytes, float] | None] = queue.Queue()
+        # When each piece of sound arrived, with the number of samples until its end.
+        self._arrivals: deque[tuple[int, float]] = deque()
+        self._delays: list[int] = []
+        self._meter = Meter()
         self._received = 0  # samples
         self._handled = 0
         self._thread = threading.Thread(target=self._run, name="listening")
@@ -45,22 +61,33 @@ class Listening:
 
     def add(self, data: bytes) -> None:
         self._received += len(data) // 2
-        self._audio.put(data)
+        self._audio.put((data, time.monotonic()))
 
     def finish(self) -> None:
         """No more audio is coming. The thread ends after the waiting audio is transcribed."""
         self._audio.put(None)
 
+    def measured(self) -> Measured:
+        """Ask for it when listening has ended."""
+        return Measured(
+            round(self._handled / SAMPLE_RATE, 1), tuple(self._delays), self._meter.read()
+        )
+
     def _run(self) -> None:
         try:
             splitter = self._engine.splitter()
             last_status = 0.0
-            while (data := self._audio.get()) is not None:
+            arrived = 0
+            while (piece := self._audio.get()) is not None:
+                data, at = piece
+                arrived += len(data) // 2
+                self._arrivals.append((arrived, at))
                 utterances = splitter.feed(read_pcm(data))
                 self._transcribe(utterances)
-                self._handled += len(data) // 2
+                self._handled = arrived
                 if utterances or time.monotonic() - last_status > 0.5:
                     last_status = time.monotonic()
+                    self._meter.look()
                     self._notify({"type": "status", "speaking": splitter.speaking, **self._delay()})
             self._transcribe(splitter.finish())
             self._notify({"type": "done"})
@@ -70,7 +97,7 @@ class Listening:
                 {
                     "type": "error",
                     "message": "Transcription stopped because of an error. Earlier lines are "
-                    "saved. The details are in the PowerShell window.",
+                    "saved. The details are in the black window.",
                 }
             )
 
@@ -87,6 +114,13 @@ class Listening:
                 self._report_scripture(saved)
             if heard.left_out:
                 self._notify({"type": "left_out"})
+            self._note_delay(utterance.start + len(utterance.samples))
+
+    def _note_delay(self, end: int) -> None:
+        """How long ago the last sound of this speech came in."""
+        while len(self._arrivals) > 1 and self._arrivals[0][0] < end:
+            self._arrivals.popleft()
+        self._delays.append(round(1000 * (time.monotonic() - self._arrivals[0][1])))
 
     def _report_scripture(self, line: dict[str, Any]) -> None:
         try:

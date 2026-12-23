@@ -228,3 +228,23 @@ def test_the_chapter_and_verse_can_come_in_later_lines():
 def test_kiswahili_names_are_used_for_kiswahili():
     [mention] = found("wakorintho wa kwanza sura ya kumi na tatu mstari wa nne hadi wa saba")
     assert mention.reference.label("sw") == "1 Wakorintho 13:4-7"
+
+
+def test_numbers_and_labels_that_the_kiswahili_model_misspells():
+    assert labels("isaya sura ya aroba ini mstari wa thelathini na moja") == ["Isaiah 40:31"]
+    assert labels("mathayo sura ya tano mskari wa tatu") == ["Matthew 5:3"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "isaya sura ya arbini mstari wa tano",  # the book is known, but not its chapter
+        "sura ya arbini mstari wa tano",
+    ],
+)
+def test_a_chapter_that_was_not_understood_never_means_the_one_before(line):
+    assert "Matthew 5:5" not in labels(line, Place(40, 5))
+
+
+def test_this_chapter_still_means_the_one_before():
+    assert labels("katika sura hii mstari wa tatu", Place(40, 5)) == ["Matthew 5:3"]

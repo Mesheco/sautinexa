@@ -25,6 +25,9 @@ A phone or another computer on the same Wi-Fi comes in through a separate door:
 Phone or computer -- encrypted, port 8443 --> the door --> who is it, and may they? --> the same backend
 ```
 
+When SautiNexa is installed, one program gives the browser both the dashboard and the backend, on port 5173.
+The two servers in the drawing are for working on the code.
+
 The dashboard is what the operator sees. It asks the backend for everything, and only the backend
 touches the database. Both run on your own computer, so nothing needs the internet after setup.
 
@@ -57,6 +60,14 @@ touches the database. Both run on your own computer, so nothing needs the intern
 | The phone remote is a web page, not an Android app yet | Nothing must be installed, and it also works on other phones. An app can later know the certificate from the square, and then there is no warning. |
 | Backups, speech models and the codes for cloud sync only at the church computer | They touch every church, or are secret. |
 
+| The installer brings its own Python and libraries | The church computer needs no other programs, and another Python on it cannot get in the way. |
+| It installs for one Windows user, without an administrator | Fewer questions, and it cannot damage the rest of the computer. |
+| Installed, records are in `%LOCALAPPDATA%\SautiNexa` | An update replaces the program's folder and cannot touch them. |
+| Accuracy is measured by reading a known text aloud | It needs no saved sound, and nobody has to write out a sermon by hand. |
+| The results of a service hold only numbers | They can be sent to somebody who helps, without anything private. |
+| Results do not sync | They describe one computer and its microphone. |
+| A corrected line keeps its first words | The mistakes are then examples for choosing a better speech model later. |
+| A chapter that was not understood ends the one before | Otherwise "verse 31" could be put in the wrong book. |
 | References are found by fixed rules, not AI | The same words always give the same answer, and it cannot invent a verse. |
 | Every reference is checked against the Bibles before it is shown | A chapter or verse that does not exist is never offered. |
 | Quotations are found by comparing words with real Bible text | It works offline and takes a few thousandths of a second for each line. |
@@ -103,6 +114,9 @@ designed around working features.
 Phase 8 added `campuses`, and `users`, `memberships`, `sign_ins`, `access_events` and
 `local_settings`, which belong to the computer and never leave it.
 
+Phase 9 added `listening_measurements`, `voice_tests` and `service_checks`, and the first words of a corrected
+line.
+
 Each service is read through its church, and each person reaches only the churches that they belong to.
 The owner of the computer reaches all of them. On the computer itself, somebody with full use of Windows
 could still open the data file, because it is not encrypted.
@@ -126,13 +140,17 @@ added, 22 or 23 December 2026, except that Python 3.11 gets an older NumPy.
 | ReportLab, with Pillow and charset-normalizer | Writes PDF files | BSD, MIT-CMU, MIT |
 | pg8000, with scramp, asn1crypto and python-dateutil | Connects to the online database | BSD-3-Clause, MIT-0, MIT, BSD-3-Clause |
 | cryptography, with cffi and pycparser | Makes the certificate for the encrypted connection | Apache-2.0 or BSD-3-Clause, MIT-0, BSD-3-Clause |
+| psutil | Measures processor and memory use | BSD-3-Clause |
 | segno | Draws the square that a phone scans | BSD-3-Clause |
 | React | Builds the dashboard | MIT |
 | Lucide | Icons | ISC |
 | Vite, Tailwind CSS, TypeScript | Build and style the dashboard | MIT, MIT, Apache-2.0 |
 | pytest, HTTPX2, Ruff, Vitest, Testing Library, jsdom | Testing only | MIT or BSD-3-Clause |
 
-Speech models, downloaded by setup from the sherpa-onnx project on GitHub:
+The installer also carries Python itself (PSF licence), from the Python Software Foundation's package on
+nuget.org. It is made with NSIS (zlib licence). `licences.txt` in the installed folder has the licence texts.
+
+Speech models, downloaded by setup or at the first start from the sherpa-onnx project on GitHub:
 
 | Model | Use | Licence |
 | --- | --- | --- |

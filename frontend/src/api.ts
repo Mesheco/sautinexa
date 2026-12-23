@@ -100,6 +100,47 @@ export interface TranscriptLine {
   /** From 0.5, a guess, to 1. Null when the operator chose the language. */
   language_confidence: number | null;
   text: string;
+  /** What SautiNexa first wrote, when a person corrected the line. */
+  heard: string | null;
+}
+
+/** A text to read aloud. */
+export interface Reading {
+  code: string;
+  title: string;
+  text: string;
+}
+
+export interface VoiceTest {
+  id: string;
+  made_at: string;
+  app_version: string;
+  reading: string;
+  language: Listen;
+  microphone: string;
+  /** Words, or Bible passages, in the text. */
+  total: number;
+  /** Wrong, missing and extra words, or passages that were missed. */
+  mistakes: number;
+  /** Passages that nobody said. */
+  wrong_passages: number;
+  typical_delay_ms: number | null;
+}
+
+/** What came out of reading aloud. */
+export interface TestResult {
+  /** Null when too little of the text was heard to count anything. */
+  test: VoiceTest | null;
+  steps: { kind: "same" | "changed" | "missed" | "added"; said: string; heard: string }[];
+  missed: string[];
+  wrong: string[];
+}
+
+export interface ServiceResults {
+  rows: { label: string; value: string; note: string }[];
+  /** What a person counted, or null. */
+  missed: number | null;
+  wrong_on_screen: number | null;
 }
 
 export interface Bible {
@@ -405,6 +446,34 @@ const socketOrigin = () =>
   `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
 
 /** Where live audio is sent. */
+/** Saves the right words of a line. SautiNexa keeps the first ones too. */
+export const correctLine = (service: Service, line: TranscriptLine, text: string) =>
+  request<TranscriptLine>(`${servicePath(service)}/transcript/${line.id}`, { text }, "PATCH");
+
+const testsPath = (churchId: string) => `/churches/${churchId}/voice-tests`;
+
+export const getVoiceTests = (churchId: string) =>
+  request<{ readings: Reading[]; results: VoiceTest[] }>(testsPath(churchId));
+
+export const deleteVoiceTest = (churchId: string, test: VoiceTest) =>
+  request<void>(`${testsPath(churchId)}/${test.id}`, undefined, "DELETE");
+
+export const testAddress = (
+  churchId: string,
+  reading: string,
+  language: Listen,
+  microphone: string,
+) =>
+  `${socketOrigin()}/api${testsPath(churchId)}/listen?${new URLSearchParams({ reading, language, microphone: microphone.slice(0, 200) })}`;
+
+export const getResults = (service: Service) =>
+  request<ServiceResults>(`${servicePath(service)}/results`);
+
+export const saveCounts = (
+  service: Service,
+  counts: Pick<ServiceResults, "missed" | "wrong_on_screen">,
+) => request<ServiceResults>(`${servicePath(service)}/results`, counts, "PUT");
+
 export const listenAddress = (service: Service, language: Listen) =>
   `${socketOrigin()}/api${servicePath(service)}/listen?language=${language}`;
 

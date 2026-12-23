@@ -231,7 +231,7 @@ export function ScripturePanel({
         {bibles?.length === 0 && (
           <p role="alert" className="text-alert">
             No Bible is installed, so scripture cannot be found. Close SautiNexa and start it again.
-            If this stays, copy the red text from the PowerShell window.
+            If this stays, copy the text from the black SautiNexa window.
           </p>
         )}
         {problem && (

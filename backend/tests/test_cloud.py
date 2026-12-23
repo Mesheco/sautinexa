@@ -172,6 +172,16 @@ def test_a_second_computer_gets_everything(first, second):
     assert "already the same" in second.sync()["message"]
 
 
+def test_a_corrected_line_reaches_the_other_computer(first, second):
+    [line] = first.get("/transcript")
+    address = f"{first.service}/transcript/{line['id']}"
+    corrected = first.client.patch(address, json={"text": "The right words"}).json()
+    first.sync()
+    second.sync()
+    assert second.get("/transcript") == [corrected]
+    assert corrected["heard"] == line["text"]
+
+
 def test_changes_go_both_ways(first, second):
     second.say()
     second.write(preacher="Pastor Amani")

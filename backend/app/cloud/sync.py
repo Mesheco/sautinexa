@@ -382,7 +382,7 @@ class CloudSync:
                 if not isinstance(error, CloudError):
                     logger.exception("Cloud sync failed")
                     error = CloudError(
-                        "The records could not be compared. The details are in the PowerShell "
+                        "The records could not be compared. The details are in the black "
                         "window. Nothing was lost."
                     )
                 progress.message, progress.good = str(error), False

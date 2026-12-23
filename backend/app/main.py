@@ -24,6 +24,7 @@ from app.routers import (
     cloud,
     health,
     models,
+    pilot,
     screen,
     scripture,
     sermons,
@@ -93,6 +94,7 @@ def create_app(settings: Settings | None = None, speech: SpeechEngine | None = N
         backups,
         cloud,
         models,
+        pilot,
     ):
         app.include_router(part.router, dependencies=[Depends(guard)])
     return app

@@ -16,8 +16,10 @@ function Invoke-Checked {
     }
 }
 
-# The private copy of Python that setup.ps1 creates in backend\.venv
+# The private copy of Python that setup.ps1 creates in backend\.venv, or the installer's own
 function Get-ProjectPython {
+    $installed = Join-Path $Root "python/python.exe"
+    if (Test-Path $installed) { return $installed }
     foreach ($path in "Scripts/python.exe", "bin/python") {
         $python = Join-Path $Backend ".venv/$path"
         if (Test-Path $python) { return $python }

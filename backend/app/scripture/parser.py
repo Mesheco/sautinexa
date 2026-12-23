@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 
 from app.scripture.books import BOOKS, EVERYDAY, MEANINGS, NUMBERED
 from app.scripture.numbers import (
+    MISSPELLED,
     SWAHILI_TENS,
     SWAHILI_UNITS,
     Number,
@@ -155,13 +156,30 @@ def tokenise(text: str) -> list[Token]:
     return tokens
 
 
+def join_tens(tokens: list[Token]) -> list[Token]:
+    """Joins a number that the Kiswahili speech model wrote as two words, such as "aroba ini"."""
+    joined: list[Token] = []
+    for token in tokens:
+        if joined and joined[-1].text not in SWAHILI_TENS:
+            whole = joined[-1].text + token.text
+            whole = MISSPELLED.get(whole, whole)
+            if whole in SWAHILI_TENS and len(token.text) > 1 and token.text not in SWAHILI_UNITS:
+                joined[-1] = Token(whole, joined[-1].start, token.end)
+                continue
+        joined.append(token)
+    return joined
+
+
 def separate(tokens: list[Token]) -> list[Token]:
     """Splits words that the Kiswahili speech model wrote as one, such as "yohanasura"."""
     separated: list[Token] = []
-    for number, token in enumerate(tokens):
+    joined = join_tens(tokens)
+    for number, token in enumerate(joined):
         word = token.text
         before = separated[-1].text if separated else ""
-        after = tokens[number + 1].text if number + 1 < len(tokens) else ""
+        after = joined[number + 1].text if number + 1 < len(joined) else ""
+        if len(word) == 6 and distance(word, "mstari", 1) == 1:
+            token = replace(token, text="mstari")  # "mskari wa tatu"
         cut = 0
         if match := re.fullmatch(r"(\w{4,})su[rld]a", word):
             cut = len(match[1])  # "malakisula ya tatu"
@@ -504,6 +522,8 @@ def find_references(
                     mentions.append(mention)
                 position = following
                 continue
+            if place and word in CHAPTER_WORDS and reader.word(position + 1) == "ya":
+                place = Place(place.book)  # "sura ya ..." with a number that was not understood
         position += 1
     return mentions, place
 
@@ -526,6 +546,12 @@ def after_a_name(
     last_word = not following or not following[0].isalnum()
     if parts.empty or (parts.chapter is None and not reader.one_chapter(name.books[0])):
         # Only the book was named. Remember it, in case the chapter comes in the next line.
+        # "Katika sura hii" (in this chapter) resembles Kutoka, so a guessed name needs "ya".
+        labelled = parts.empty and reader.word(name.end) in CHAPTER_WORDS
+        if labelled and (name.exact or reader.word(name.end + 1) == "ya"):
+            # "Isaya sura ya ..." and then a number that was not understood. The chapter from
+            # before is not the one that is meant, so a verse that follows must not be put there.
+            place = Place(name.books[0]) if name.exact and len(name.books) == 1 else None
         meant = name.exact and len(name.books) == 1 and (cue or (last_word and not name.everyday))
         same = place and place.book in name.books
         if meant and not same:

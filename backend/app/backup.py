@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import socket
 import sqlite3
 import sys
 import tempfile
@@ -28,7 +29,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.config import APP_VERSION, Settings
+from app.config import APP_VERSION, HOW_TO_RESTORE, Settings
 from app.database import alembic_config, applied_revision, build_engine, latest_revision
 from app.models import LOCAL_TABLES
 from app.scripture.bible import load_bibles
@@ -192,8 +193,8 @@ def make_backup(settings: Settings, kind: Kind) -> Backup:
             raise BackupError(f"The backup could not be made: {error}.") from error
         except sqlite3.DatabaseError as error:
             raise DamagedDatabase(
-                "SautiNexa's data file is damaged, so it was not backed up. Close SautiNexa and "
-                "run .\\scripts\\restore.ps1 to go back to an earlier backup."
+                "SautiNexa's data file is damaged, so it was not backed up. Close SautiNexa, "
+                f"then {HOW_TO_RESTORE} to go back to an earlier backup."
             ) from error
         with copy.open("rb") as file:
             sha256 = hashlib.file_digest(file, "sha256").hexdigest()
@@ -340,7 +341,7 @@ def set_aside(live: Path) -> None:
                 os.replace(part, live.with_name(f"damaged-{stamp}-{live.name}{ending}"))
             except OSError as error:
                 raise BackupError(
-                    "The data file is damaged. Close SautiNexa and run .\\scripts\\restore.ps1."
+                    f"The data file is damaged. Close SautiNexa, then {HOW_TO_RESTORE}."
                 ) from error
 
 
@@ -389,7 +390,7 @@ def choose(settings: Settings) -> int:
         return 1
     print("Restoring. This can take a minute...", flush=True)
     restore(settings, backups[int(answer) - 1].name)
-    print("The backup was restored. Start SautiNexa with .\\scripts\\start.ps1")
+    print("The backup was restored. Start SautiNexa again.")
     return 0
 
 
@@ -397,6 +398,10 @@ def main(arguments: list[str]) -> int:
     settings = Settings()
     try:
         if arguments == ["restore"]:
+            with socket.socket() as probe:
+                if probe.connect_ex(("127.0.0.1", 5173)) == 0:
+                    print("SautiNexa is running. Close its black window first, then try again.")
+                    return 1
             return choose(settings)
         if arguments == ["auto"]:
             made = backup_today(settings)

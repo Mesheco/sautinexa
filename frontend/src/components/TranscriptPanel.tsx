@@ -1,36 +1,23 @@
 import { Mic, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
+  correctLine,
   deleteLine,
   getSpeechStatus,
   getTranscript,
-  type Listen,
   type Service,
   type SpeechStatus,
   type TranscriptLine,
 } from "../api";
-import { listMicrophones } from "../microphone";
 import type { Listening } from "../useListening";
 import { NotYet, Panel } from "./Panel";
+import { SoundFields, useSoundChoice } from "./SoundFields";
 import { TranscriptRow } from "./TranscriptRow";
 
-const SAVED_LANGUAGE = "sautinexa.listen";
-const SAVED_MICROPHONE = "sautinexa.microphone";
 const BEHIND_WARNING_SECONDS = 20;
 const LOOK_AGAIN_MS = 5000;
 
-const CHOICES: Record<Listen, string> = {
-  auto: "Automatic",
-  en: "English only",
-  sw: "Kiswahili only",
-};
-
-function savedLanguage(): Listen {
-  const saved = localStorage.getItem(SAVED_LANGUAGE);
-  return saved === "en" || saved === "sw" ? saved : "auto";
-}
-
-function activity(listening: Listening): string {
+export function activity(listening: Listening): string {
   if (listening.phase === "starting") return "Getting ready…";
   if (listening.phase === "finishing") return "Writing the last words…";
   if (listening.behindSeconds >= BEHIND_WARNING_SECONDS)
@@ -51,9 +38,8 @@ export function TranscriptPanel({ service, listening, onDeleted, away }: Props) 
   const [saved, setSaved] = useState<TranscriptLine[] | null>(null);
   const [speech, setSpeech] = useState<SpeechStatus | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [microphones, setMicrophones] = useState<MediaDeviceInfo[]>([]);
-  const [deviceId, setDeviceId] = useState(() => localStorage.getItem(SAVED_MICROPHONE) ?? "");
-  const [language, setLanguage] = useState<Listen>(savedLanguage);
+  const choice = useSoundChoice();
+  const { language } = choice;
   const { phase } = listening;
   const active = phase !== "idle";
 
@@ -68,13 +54,6 @@ export function TranscriptPanel({ service, listening, onDeleted, away }: Props) 
     return () => clearInterval(timer);
   }, [service, away]);
 
-  useEffect(() => {
-    const refresh = () => listMicrophones().then(setMicrophones);
-    refresh();
-    navigator.mediaDevices?.addEventListener("devicechange", refresh);
-    return () => navigator.mediaDevices?.removeEventListener("devicechange", refresh);
-  }, []);
-
   // The same line can arrive live and in the saved transcript, so keep one of each.
   const live = listening.serviceId === service.id ? listening.lines : [];
   const lines = [...new Map([...(saved ?? []), ...live].map((line) => [line.id, line])).values()];
@@ -88,12 +67,16 @@ export function TranscriptPanel({ service, listening, onDeleted, away }: Props) 
 
   async function start() {
     following.current = true;
-    const used = await listening.start(service, language, deviceId);
-    if (used === null) return;
-    localStorage.setItem(SAVED_LANGUAGE, language);
-    localStorage.setItem(SAVED_MICROPHONE, used);
-    setMicrophones(await listMicrophones());
-    setDeviceId(used);
+    const used = await listening.start(service, language, choice.deviceId);
+    if (used !== null) await choice.remember(used);
+  }
+
+  async function correct(line: TranscriptLine, text: string) {
+    const changed = await correctLine(service, line, text);
+    setSaved(
+      (earlier) => earlier?.map((other) => (other.id === line.id ? changed : other)) ?? null,
+    );
+    listening.replace(changed);
   }
 
   async function remove(line: TranscriptLine) {
@@ -103,44 +86,13 @@ export function TranscriptPanel({ service, listening, onDeleted, away }: Props) 
     onDeleted();
   }
 
-  const known = microphones.some((m) => m.deviceId === deviceId);
   const problem =
     loadError || (listening.serviceId === service.id || !listening.serviceId ? listening.problem : "");
 
   return (
     <Panel title="Live transcript">
       <div hidden={away} className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3 [&[hidden]]:hidden">
-        <label className="min-w-48 flex-1">
-          <span className="mb-1 block text-xs text-muted">Microphone</span>
-          <select
-            className="field py-1.5"
-            value={known ? deviceId : ""}
-            disabled={active}
-            onChange={(event) => setDeviceId(event.target.value)}
-          >
-            {!known && <option value="">Computer's default microphone</option>}
-            {microphones.map((m) => (
-              <option key={m.deviceId} value={m.deviceId}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="mb-1 block text-xs text-muted">Spoken language</span>
-          <select
-            className="field py-1.5"
-            value={language}
-            disabled={active}
-            onChange={(event) => setLanguage(event.target.value as Listen)}
-          >
-            {Object.entries(CHOICES).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SoundFields choice={choice} disabled={active} />
         {phase === "listening" || phase === "finishing" ? (
           <button
             className="button-stop"
@@ -210,7 +162,7 @@ export function TranscriptPanel({ service, listening, onDeleted, away }: Props) 
           className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 max-xl:max-h-[60dvh]"
         >
           {lines.map((line) => (
-            <TranscriptRow key={line.id} line={line} onDelete={remove} />
+            <TranscriptRow key={line.id} line={line} onDelete={remove} onCorrect={correct} />
           ))}
         </ol>
       ) : (

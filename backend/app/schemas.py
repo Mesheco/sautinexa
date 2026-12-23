@@ -66,6 +66,11 @@ class TranscriptLine(BaseModel):
     language: str
     language_confidence: float | None
     text: str
+    heard: str | None  # what SautiNexa first wrote, when a person corrected it
+
+
+class LineChange(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
 class BibleRead(BaseModel):
@@ -418,3 +423,48 @@ class AccessEventRead(BaseModel):
     at: datetime
     who: str
     what: str
+
+
+class ReadingRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str
+    title: str
+    text: str
+
+
+class VoiceTestRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    made_at: datetime
+    app_version: str
+    reading: str
+    language: str
+    microphone: str
+    total: int
+    mistakes: int
+    wrong_passages: int
+    typical_delay_ms: int | None
+
+
+class VoiceTests(BaseModel):
+    readings: list[ReadingRead]
+    results: list[VoiceTestRead]
+
+
+class ServiceCheckChange(BaseModel):
+    """What a person counted. Empty means not counted."""
+
+    missed: Annotated[int, Field(ge=0, le=999)] | None = None
+    wrong_on_screen: Annotated[int, Field(ge=0, le=999)] | None = None
+
+
+class ResultRow(BaseModel):
+    label: str
+    value: str
+    note: str = ""
+
+
+class ServiceResults(ServiceCheckChange):
+    rows: list[ResultRow]

@@ -4,11 +4,14 @@ import {
   type Listen,
   listenAddress,
   type Service,
+  type TestResult,
   type TranscriptLine,
 } from "./api";
 import { explainMicrophoneProblem, type Microphone, openMicrophone } from "./microphone";
 
 export type Phase = "idle" | "starting" | "listening" | "finishing";
+
+type TestAddress = (openedDeviceId: string) => Promise<string>;
 
 export interface Listening {
   phase: Phase;
@@ -27,10 +30,19 @@ export interface Listening {
   leftOut: number;
   problem: string;
   start: (service: Service, language: Listen, deviceId: string) => Promise<string | null>;
+  /** Listens to somebody who reads a known text aloud. The address can name the microphone that was opened. */
+  startTest: (deviceId: string, address: TestAddress) => Promise<string | null>;
+  /** How the last test went. */
+  result: TestResult | null;
   stop: () => void;
   /** Stops showing a line that was deleted. */
   forget: (line: TranscriptLine) => void;
+  /** Shows the right words of a line that was corrected. */
+  replace: (line: TranscriptLine) => void;
 }
+
+/** Takes the place of a service while somebody reads aloud. */
+export const TESTING = "voice-test";
 
 const SILENT_LEVEL = 0.002;
 const SILENT_AFTER_MS = 5000;
@@ -46,6 +58,7 @@ export function useListening(): Listening {
   const [silent, setSilent] = useState(false);
   const [leftOut, setLeftOut] = useState(0);
   const [problem, setProblem] = useState("");
+  const [result, setResult] = useState<TestResult | null>(null);
   const microphone = useRef<Microphone | null>(null);
   const socket = useRef<WebSocket | null>(null);
 
@@ -65,9 +78,10 @@ export function useListening(): Listening {
   }, [closeMicrophone]);
 
   /** Resolves to the device in use, or null if listening did not start. */
-  async function start(service: Service, language: Listen, deviceId: string) {
+  async function open(target: string, deviceId: string, address: TestAddress) {
     setPhase("starting");
-    setServiceId(service.id);
+    setServiceId(target);
+    setResult(null);
     setLines([]);
     setDetections([]);
     setLeftOut(0);
@@ -77,6 +91,7 @@ export function useListening(): Listening {
     let ready = false;
     let lastSound = Date.now();
     const connection = { current: null as WebSocket | null };
+    let where: string;
     try {
       microphone.current = await openMicrophone(deviceId, {
         onAudio: (audio, loudness) => {
@@ -87,17 +102,18 @@ export function useListening(): Listening {
           setSilent(Date.now() - lastSound > SILENT_AFTER_MS);
         },
         onLost: () => {
-          setProblem("The microphone was disconnected. Plug it in and press Start listening.");
+          setProblem("The microphone was disconnected. Plug it in and start again.");
           stop();
         },
       });
+      where = await address(microphone.current.deviceId);
     } catch (error) {
       setProblem(explainMicrophoneProblem(error));
       setPhase("idle");
       return null;
     }
 
-    const opened = new WebSocket(listenAddress(service, language));
+    const opened = new WebSocket(where);
     connection.current = opened;
     socket.current = opened;
     let ended = false;
@@ -113,6 +129,8 @@ export function useListening(): Listening {
         setLines((earlier) => [...earlier, message.line]);
       } else if (message.type === "scripture") {
         setDetections((earlier) => [...earlier, message.detection]);
+      } else if (message.type === "result") {
+        setResult(message);
       } else if (message.type === "left_out") {
         setLeftOut((count) => count + 1);
       } else {
@@ -129,6 +147,14 @@ export function useListening(): Listening {
     };
     return microphone.current.deviceId;
   }
+
+  const start = (service: Service, language: Listen, deviceId: string) =>
+    open(service.id, deviceId, async () => listenAddress(service, language));
+
+  const startTest = (deviceId: string, address: TestAddress) => open(TESTING, deviceId, address);
+
+  const replace = (changed: TranscriptLine) =>
+    setLines((earlier) => earlier.map((line) => (line.id === changed.id ? changed : line)));
 
   const forget = (gone: TranscriptLine) =>
     setLines((earlier) => earlier.filter((line) => line.id !== gone.id));
@@ -160,7 +186,10 @@ export function useListening(): Listening {
     leftOut,
     problem,
     start,
+    startTest,
+    result,
     stop,
     forget,
+    replace,
   };
 }

@@ -47,15 +47,15 @@ function trouble(health: Health | null | undefined) {
   if (health === null)
     return (
       <Message title="The backend is not running">
-        Close the PowerShell window that started SautiNexa, then run scripts\start.ps1 again. This
-        page reconnects by itself.
+        Close the black SautiNexa window if it is open, then start SautiNexa again. This page
+        reconnects by itself.
       </Message>
     );
   if (health.status !== "ok")
     return (
       <Message title="The database is not ready">
-        Close SautiNexa and run scripts\start.ps1 again, which updates the database. If this
-        message stays, copy the red text from the PowerShell window so it can be diagnosed.
+        Close SautiNexa and start it again, which updates the database. If this message stays, copy
+        the text from the black SautiNexa window so it can be diagnosed.
       </Message>
     );
   return null;

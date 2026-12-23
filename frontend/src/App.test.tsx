@@ -17,8 +17,10 @@ import type {
   Sermon,
   Service,
   Session,
+  ServiceResults,
   SpeechModel,
   TranscriptLine,
+  VoiceTest,
 } from "./api";
 import { openMicrophone } from "./microphone";
 import { ProjectorPage } from "./ProjectorPage";
@@ -62,6 +64,10 @@ let wifi: boolean;
 let accessCalls: { url: string; method: string; data: unknown }[];
 let screenCalls: { url: string; method?: string; data: unknown }[];
 
+let voiceTests: VoiceTest[];
+let results: ServiceResults;
+const reading = { code: "english", title: "English", text: "The rain has come." };
+
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 async function fakeFetch(url: string, options?: RequestInit): Promise<Response> {
@@ -72,7 +78,7 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
     return reply(
       {
         status: databaseReady ? "ok" : "error",
-        version: "0.10.0",
+        version: "0.11.0",
         database: { connected: true, up_to_date: databaseReady, revision: null },
       },
       databaseReady ? 200 : 503,
@@ -131,6 +137,18 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
     return new Response(null, { status: 204 });
   }
   if (url.endsWith("/transcript")) return reply(savedLines);
+  if (url.includes("/transcript/")) {
+    if (!data.text) return reply({ detail: "Type the right words" }, 422);
+    const old = savedLines.find((l) => url.endsWith(l.id))!;
+    const changed = { ...old, text: data.text, heard: old.text };
+    savedLines = savedLines.map((l) => (l === old ? changed : l));
+    return reply(changed);
+  }
+  if (url.endsWith("/voice-tests")) return reply({ readings: [reading], results: voiceTests });
+  if (url.endsWith("/results")) {
+    if (data) results = { ...results, ...data };
+    return reply(results);
+  }
 
   if (url === "/api/churches") {
     if (!data) return reply(churches);
@@ -306,6 +324,7 @@ const line = (id: string, text: string): TranscriptLine => ({
   language: "en",
   language_confidence: null,
   text,
+  heard: null,
 });
 
 const closeMicrophone = vi.fn();
@@ -319,6 +338,8 @@ beforeEach(() => {
   wifi = true;
   accessCalls = [];
   savedLines = [];
+  voiceTests = [];
+  results = { rows: [], missed: null, wrong_on_screen: null };
   bibles = [bible("KJV", "King James Version"), bible("WEB", "World English Bible")];
   detections = [];
   modelsInstalled = true;
@@ -625,6 +646,91 @@ test("a line that could not be deleted stays, with the reason", async () => {
 
   expect(await screen.findByText("This line was already deleted")).toBeTruthy();
   expect(shownLines()).toEqual(["Welcome."]);
+});
+
+test("a line can be corrected, and says so", async () => {
+  savedLines = [line("l1", "Turn to Romance."), line("l2", "Welcome.")];
+  const user = await openService();
+  await user.click(await screen.findByRole("button", { name: "Correct line: Turn to Romance." }));
+  const box = screen.getByLabelText<HTMLTextAreaElement>("The right words");
+  expect(box.value).toBe("Turn to Romance.");
+  await user.clear(box);
+  await user.type(box, "Turn to Romans.{Enter}");
+
+  await vi.waitFor(() => expect(shownLines()).toEqual(["Turn to Romans.", "Welcome."]));
+  expect(screen.getByTitle("SautiNexa heard: Turn to Romance.").textContent).toBe("Corrected");
+
+  await user.click(button("Correct line: Welcome."));
+  await user.type(screen.getByLabelText("The right words"), " Everyone{Escape}");
+  expect(shownLines()).toEqual(["Turn to Romans.", "Welcome."]);
+});
+
+test("reading aloud shows which words were wrong", async () => {
+  const user = await openService();
+  await user.click(button("Check accuracy"));
+  expect(await screen.findByText(reading.text)).toBeTruthy();
+  await user.click(button("Start reading"));
+  await vi.waitFor(() => expect(FakeSocket.latest?.onclose).toBeTruthy());
+  const { searchParams } = new URL(FakeSocket.latest.url);
+  expect(searchParams.get("reading")).toBe("english");
+  expect(searchParams.get("microphone")).toBe("Church mixer");
+  FakeSocket.latest.says({ type: "ready" });
+  expect(button("Check accuracy")).toBeTruthy();
+  await user.click(button("I have finished"));
+  expect(FakeSocket.latest.sent).toContain("stop");
+
+  const outcome: VoiceTest = {
+    id: "t1",
+    made_at: "2026-12-23T08:00:00Z",
+    app_version: "0.11.0",
+    reading: "english",
+    language: "auto",
+    microphone: "Church mixer",
+    total: 4,
+    mistakes: 1,
+    wrong_passages: 0,
+    typical_delay_ms: 1500,
+  };
+  voiceTests = [outcome];
+  FakeSocket.latest.says({
+    type: "result",
+    test: outcome,
+    steps: [
+      { kind: "same", said: "the", heard: "the" },
+      { kind: "changed", said: "rain", heard: "train" },
+    ],
+    missed: [],
+    wrong: [],
+  });
+  FakeSocket.latest.says({ type: "done" });
+  FakeSocket.latest.closes();
+
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "1 of 4 words wrong (25 in every 100)",
+  );
+  expect(screen.getByText("rain").tagName).toBe("DEL");
+  expect(screen.getByText("train").tagName).toBe("INS");
+  const earlier = await screen.findByRole("list", { name: "Earlier results" });
+  expect(earlier.textContent).toContain("words after 1.5 seconds, Church mixer");
+  // Nothing of the test reaches the transcript.
+  await user.click(button("Live service"));
+  expect(screen.queryByRole("list", { name: "Transcript lines" })).toBeNull();
+});
+
+test("the results of a service can be completed and copied", async () => {
+  results.rows = [{ label: "Listened for", value: "62 minutes", note: "" }];
+  const user = await openService();
+  await user.click(button("Check accuracy"));
+  await user.type(
+    await screen.findByLabelText("Passages the preacher used that SautiNexa missed"),
+    "2",
+  );
+  await user.click(button("Save counts"));
+  await vi.waitFor(() => expect(results.missed).toBe(2));
+  expect(results.wrong_on_screen).toBeNull();
+
+  await user.click(button("Copy all results"));
+  expect(await navigator.clipboard.readText()).toContain("Listened for: 62 minutes");
 });
 
 const waiting = () =>

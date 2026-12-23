@@ -15,3 +15,7 @@ backend/data/
 
 # Speech models: large, and setup.ps1 downloads them
 backend/models/
+
+# Made by installer/build.py
+installer/work/
+installer/out/

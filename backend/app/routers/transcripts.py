@@ -1,25 +1,32 @@
-"""Live listening over a WebSocket, and the transcripts that it saves."""
+"""Listening to a service, and the transcripts that it saves."""
 
-import asyncio
 import logging
 import uuid
+from dataclasses import asdict
 from datetime import datetime, timedelta
 from typing import Any, get_args
 
-from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, HTTPException, Request, WebSocket
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
-from starlette.concurrency import run_in_threadpool
 
-from app.access.rules import from_our_page
-from app.models import AudioSession, ScriptureDetection, Service, TranscriptSegment, utc_now
+from app.config import APP_VERSION
+from app.models import (
+    AudioSession,
+    ListeningMeasurement,
+    ScriptureDetection,
+    Service,
+    TranscriptSegment,
+    utc_now,
+)
 from app.routers.churches import CurrentService, DbSession
+from app.routers.live import follow
 from app.routers.scripture import last_place, save_found, to_read
-from app.schemas import SpeechStatus, TranscriptLine
+from app.schemas import LineChange, SpeechStatus, TranscriptLine
 from app.scripture.finder import ScriptureFinder
 from app.speech.engine import Line, SpeechError, Utterance
 from app.speech.language import Listen
-from app.speech.listening import Listening
+from app.speech.listening import Measured
 
 router = APIRouter(prefix="/api", tags=["transcripts"])
 logger = logging.getLogger(__name__)
@@ -33,7 +40,19 @@ def to_line(segment: TranscriptSegment, audio: AudioSession) -> TranscriptLine:
         language=segment.language,
         language_confidence=segment.language_confidence,
         text=segment.text,
+        heard=segment.heard,
     )
+
+
+def find_line(
+    session: Session, service: Service, line_id: uuid.UUID
+) -> tuple[TranscriptSegment, AudioSession]:
+    """The line must belong to this service."""
+    segment = session.get(TranscriptSegment, line_id)
+    audio = session.get_one(AudioSession, segment.audio_session_id) if segment else None
+    if segment is None or audio is None or audio.service_id != service.id:
+        raise HTTPException(404, "This line was already deleted")
+    return segment, audio
 
 
 @router.get("/speech")
@@ -55,13 +74,8 @@ def read_transcript(service: CurrentService, session: DbSession) -> list[Transcr
 
 @router.delete(f"{SERVICE}/transcript/{{line_id}}", status_code=204)
 def delete_line(line_id: uuid.UUID, service: CurrentService, session: DbSession) -> None:
-    """Removes a line for good. It must belong to this service."""
-    segment = session.get(TranscriptSegment, line_id)
-    if (
-        segment is None
-        or session.get_one(AudioSession, segment.audio_session_id).service_id != service.id
-    ):
-        raise HTTPException(404, "This line was already deleted")
+    """Removes a line for good."""
+    segment, _ = find_line(session, service, line_id)
     # Passages that were approved or rejected stay in the records. Waiting ones go with the line.
     session.execute(
         delete(ScriptureDetection).where(
@@ -72,55 +86,31 @@ def delete_line(line_id: uuid.UUID, service: CurrentService, session: DbSession)
     session.commit()
 
 
-@router.websocket(f"{SERVICE}/listen")
-async def listen(
-    websocket: WebSocket, church_id: uuid.UUID, service_id: uuid.UUID, language: Listen
-) -> None:
-    """The dashboard sends 16 kHz, 16-bit audio, then the word "stop".
+@router.patch(f"{SERVICE}/transcript/{{line_id}}")
+def correct_line(
+    line_id: uuid.UUID, data: LineChange, service: CurrentService, session: DbSession
+) -> TranscriptLine:
+    """Saves the right words. The first ones are kept too, so that mistakes can be counted."""
+    segment, audio = find_line(session, service, line_id)
+    first = segment.heard or segment.text
+    segment.text = " ".join(data.text.split())
+    segment.heard = None if segment.text == first else first
+    session.commit()
+    return to_line(segment, audio)
 
-    SautiNexa answers with JSON messages: ready, status, line, scripture, left_out, done or
-    error.
-    """
-    if not from_our_page(websocket):
-        await websocket.close(1008)
-        return
-    await websocket.accept()
-    state = websocket.app.state
 
-    if not state.listening_lock.acquire(blocking=False):
-        await refuse(websocket, "SautiNexa is already listening, or finishing the last recording.")
-        return
-    try:
-        await run_in_threadpool(state.speech.load, language)
-        audio = await run_in_threadpool(begin, state, church_id, service_id, language)
-        if audio is None:
-            raise SpeechError("Service not found")
-        finder = await run_in_threadpool(open_finder, state, service_id)
-    except SpeechError as error:
-        state.listening_lock.release()
-        await refuse(websocket, str(error))
-        return
-    except BaseException:
-        state.listening_lock.release()
-        raise
+class ServiceRun:
+    """Saves what is heard in one service. Its methods run in the listening thread."""
 
-    loop = asyncio.get_running_loop()
-    messages: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+    def __init__(self, state: Any, audio: AudioSession) -> None:
+        self._state = state
+        self._audio = audio
+        self._finder = open_finder(state, audio.service_id)
 
-    def notify(message: dict[str, Any]) -> None:
-        # Runs in the listening thread. If the page was closed, the words are still saved.
-        if message["type"] in ("done", "error"):
-            try:
-                end(state, audio.id)
-            finally:
-                state.listening_lock.release()
-        if not loop.is_closed():
-            loop.call_soon_threadsafe(messages.put_nowait, message)
-
-    def save(utterance: Utterance, line: Line) -> dict[str, Any]:
-        with Session(state.engine) as session:
+    def save(self, utterance: Utterance, line: Line) -> dict[str, Any]:
+        with Session(self._state.engine) as session:
             segment = TranscriptSegment(
-                audio_session_id=audio.id,
+                audio_session_id=self._audio.id,
                 start_ms=utterance.ms_at(line.start),
                 end_ms=utterance.ms_at(line.end),
                 text=line.text,
@@ -129,55 +119,64 @@ async def listen(
             )
             session.add(segment)
             session.commit()
-            return to_line(segment, audio).model_dump(mode="json")
+            return to_line(segment, self._audio).model_dump(mode="json")
 
-    def find_scripture(line: dict[str, Any]) -> list[dict[str, Any]]:
-        if finder is None:
+    def find_scripture(self, line: dict[str, Any]) -> list[dict[str, Any]]:
+        if self._finder is None:
             return []
-        with Session(state.engine) as session:
+        with Session(self._state.engine) as session:
             saved = [
                 save_found(
                     session,
-                    service_id,
+                    self._audio.service_id,
                     uuid.UUID(line["id"]),
                     datetime.fromisoformat(line["spoken_at"]),
                     line["language"],
                     found,
                 )
-                for found in finder.find(line["text"], line["language"])
+                for found in self._finder.find(line["text"], line["language"])
             ]
             session.commit()
             return [to_read(session, one).model_dump(mode="json") for one in saved if one]
 
-    listening = Listening(state.speech, language, save, notify, find_scripture)
-    listening.start()
-    sender = asyncio.create_task(send_messages(websocket, messages))
-    try:
-        messages.put_nowait({"type": "ready"})
-        while True:
-            message = await websocket.receive()
-            if message["type"] == "websocket.disconnect" or message.get("text") == "stop":
-                break
-            if data := message.get("bytes"):
-                listening.add(data)
-    finally:
-        listening.finish()
-    await sender
+    def end(self, measured: Measured) -> list[dict[str, Any]]:
+        with Session(self._state.engine) as session:
+            session.get_one(AudioSession, self._audio.id).ended_at = utc_now()
+            session.commit()
+            if measured.delays_ms:
+                session.add(
+                    ListeningMeasurement(
+                        audio_session_id=self._audio.id,
+                        app_version=APP_VERSION,
+                        audio_seconds=measured.audio_seconds,
+                        delays_ms=list(measured.delays_ms),
+                        **asdict(measured.use),
+                    )
+                )
+                session.commit()
+        return []
 
 
-def begin(
-    state: Any, church_id: uuid.UUID, service_id: uuid.UUID, language: Listen
-) -> AudioSession | None:
-    with Session(state.engine, expire_on_commit=False) as session:
-        service = session.get(Service, service_id)
-        if service is None or service.church_id != church_id:
-            return None
-        audio = AudioSession(
-            service_id=service.id, language=language, model=state.speech.model_name(language)
-        )
-        session.add(audio)
-        session.commit()
-        return audio
+@router.websocket(f"{SERVICE}/listen")
+async def listen(
+    websocket: WebSocket, church_id: uuid.UUID, service_id: uuid.UUID, language: Listen
+) -> None:
+    """Listens to a service, and saves the words."""
+    state = websocket.app.state
+
+    def begin() -> ServiceRun:
+        with Session(state.engine, expire_on_commit=False) as session:
+            service = session.get(Service, service_id)
+            if service is None or service.church_id != church_id:
+                raise SpeechError("Service not found")
+            audio = AudioSession(
+                service_id=service.id, language=language, model=state.speech.model_name(language)
+            )
+            session.add(audio)
+            session.commit()
+        return ServiceRun(state, audio)
+
+    await follow(websocket, language, begin)
 
 
 def open_finder(state: Any, service_id: uuid.UUID) -> ScriptureFinder | None:
@@ -189,26 +188,3 @@ def open_finder(state: Any, service_id: uuid.UUID) -> ScriptureFinder | None:
     except Exception:
         logger.exception("Scripture cannot be detected")
         return None
-
-
-def end(state: Any, audio_id: uuid.UUID) -> None:
-    with Session(state.engine) as session:
-        session.get_one(AudioSession, audio_id).ended_at = utc_now()
-        session.commit()
-
-
-async def refuse(websocket: WebSocket, reason: str) -> None:
-    await websocket.send_json({"type": "error", "message": reason})
-    await websocket.close()
-
-
-async def send_messages(websocket: WebSocket, messages: asyncio.Queue[dict[str, Any]]) -> None:
-    try:
-        while True:
-            message = await messages.get()
-            await websocket.send_json(message)
-            if message["type"] in ("done", "error"):
-                await websocket.close()
-                return
-    except (WebSocketDisconnect, RuntimeError):
-        return  # the page was closed
