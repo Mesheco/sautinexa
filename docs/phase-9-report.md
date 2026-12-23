@@ -1,6 +1,6 @@
 # Phase 9 report, part 1: installer and pilot
 
-23 December 2026, version 0.11.0
+23 December 2026, version 0.11.1
 
 ## What is new
 
@@ -19,6 +19,20 @@ this one". The speech model had written "aroba ini", so the chapter was not unde
 in the chapter from before. Now "aroba ini" is understood, and a chapter that is not understood never means
 the one before.
 
+## What the first test on a real Windows computer showed (0.11.1)
+
+The first person to read the English text had 19 of 127 words wrong. 14 of those were the opening, up to the
+middle of the third sentence. SautiNexa threw away everything said between pressing Start and "Listening…".
+On our test computer, the first opening of the speech models took 19 seconds. Starting the recording of the
+computer voice 7 seconds late lost the same words. So this is the likely cause, but we have not seen it happen
+on that computer.
+
+- What is said while SautiNexa gets ready is now kept, in services too, and written as soon as it can.
+- The read-aloud test now says when a piece of speech was left out.
+- After a result, choosing a text shows that text. Before, the old result stayed and the new text did not
+  appear. A warning shows when the text and the spoken language do not match.
+- If another SautiNexa is already running, the new one says so in a message in front of the other windows.
+
 ## Test results
 
 On Linux with Python 3.13, Node.js 22 and Chrome, on a computer with four processor cores. The voices were
@@ -26,6 +40,7 @@ On Linux with Python 3.13, Node.js 22 and Chrome, on a computer with four proces
 
 | Check | Result |
 | --- | --- |
+| Reading English aloud on that Windows computer, built-in microphone, 127 words | 4 wrong with "English only" (words usually after 5.2 seconds), 19 wrong with Automatic, 14 of them the lost opening. One reader, once each |
 | Backend tests, with real PostgreSQL 16 and the real speech models | 474 passed, 2 not run because they apply to only one kind of online copy |
 | Dashboard tests | 60 of 60 passed |
 | Reading English aloud, 127 words | 0 wrong |
@@ -46,7 +61,7 @@ The installer was tried in Wine, which imitates Windows:
 | Speech recognition | **Could not be tried.** The speech library stopped with an error that comes from Wine and the processor of the test computer. The same library already works in 0.10.0 on Windows |
 
 For that test, one library (NumPy) was replaced by an older version, because Wine lacks a function that the new
-one uses. **The installer has not been run on real Windows.**
+one uses. Version 0.11.0 was then installed on one real Windows 11 computer, and its records were kept.
 
 ## Known limitations
 

@@ -10,6 +10,7 @@ import {
   type TranscriptLine,
 } from "../api";
 import type { Listening } from "../useListening";
+import { LeftOut } from "./LeftOut";
 import { NotYet, Panel } from "./Panel";
 import { SoundFields, useSoundChoice } from "./SoundFields";
 import { TranscriptRow } from "./TranscriptRow";
@@ -132,14 +133,8 @@ export function TranscriptPanel({ service, listening, onDeleted, away }: Props) 
           right one is chosen.
         </p>
       )}
-      {listening.leftOut > 0 && listening.serviceId === service.id && (
-        <p role="alert" className="border-b border-line px-4 py-2 text-gold">
-          {listening.leftOut === 1 ? "One piece of speech was" : `${listening.leftOut} pieces of speech were`}{" "}
-          left out, because{" "}
-          {language === "en"
-            ? "the words did not sound like English. If the speaker is using Kiswahili, press Stop, choose Automatic and start again."
-            : "the words were not clear. Move the microphone closer to the speaker, or connect the church mixer."}
-        </p>
+      {listening.serviceId === service.id && (
+        <LeftOut count={listening.leftOut} language={language} />
       )}
       {!away && speech && !speech[language] && (
         <p role="alert" className="border-b border-line px-4 py-2 text-alert">

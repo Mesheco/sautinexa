@@ -10,8 +10,9 @@ import {
 } from "../api";
 import { listMicrophones } from "../microphone";
 import { type Listening, TESTING } from "../useListening";
+import { LeftOut } from "./LeftOut";
 import { Panel } from "./Panel";
-import { SoundFields, useSoundChoice } from "./SoundFields";
+import { CHOICES, SoundFields, useSoundChoice } from "./SoundFields";
 import { delay, formatDay, score, titleOf } from "./testWords";
 import { activity } from "./TranscriptPanel";
 import { useTask } from "./useTask";
@@ -29,12 +30,16 @@ export function ReadAloudPanel({ churchId, listening, away, onResults }: Props) 
   const [results, setResults] = useState<VoiceTest[]>([]);
   const [chosen, setChosen] = useState("english");
   const [used, setUsed] = useState("english");
+  const [closed, setClosed] = useState(false); // the last result, to read a text again
   const choice = useSoundChoice();
   const { problem, run } = useTask();
   const { phase, result } = listening;
   const idle = phase === "idle";
   const mine = listening.serviceId === TESTING;
   const reading = readings.find((one) => one.code === chosen);
+  const outcome = mine && idle && !closed ? result : null;
+  const otherLanguage =
+    idle && !outcome && choice.language !== "auto" && reading && reading.language !== choice.language;
 
   const load = async () => {
     const found = await getVoiceTests(churchId);
@@ -48,6 +53,7 @@ export function ReadAloudPanel({ churchId, listening, away, onResults }: Props) 
 
   async function start() {
     setUsed(chosen);
+    setClosed(false);
     const opened = await listening.startTest(choice.deviceId, async (deviceId) => {
       const name = (await listMicrophones()).find((one) => one.deviceId === deviceId)?.label;
       return testAddress(churchId, chosen, choice.language, name ?? "");
@@ -70,7 +76,10 @@ export function ReadAloudPanel({ churchId, listening, away, onResults }: Props) 
                 aria-pressed={one.code === chosen}
                 disabled={!idle}
                 className="rounded-md px-3 py-1.5 text-muted hover:text-ink aria-pressed:bg-raised aria-pressed:font-medium aria-pressed:text-ink"
-                onClick={() => setChosen(one.code)}
+                onClick={() => {
+                  setChosen(one.code);
+                  setClosed(true);
+                }}
               >
                 {one.title}
               </button>
@@ -109,8 +118,16 @@ export function ReadAloudPanel({ churchId, listening, away, onResults }: Props) 
               )}
             </div>
           )}
-          {mine && idle && result && <Outcome result={result} passages={used === "passages"} />}
-          {reading && !(mine && idle && result) && (
+          {otherLanguage && (
+            <p role="alert" className="border-t border-line px-4 py-2 text-gold">
+              This text is {reading.language ? `in ${reading.title}` : "in English and Kiswahili"}, but
+              Spoken language says {CHOICES[choice.language]}. Choose Automatic, or the result will not
+              mean anything.
+            </p>
+          )}
+          {mine && !closed && <LeftOut count={listening.leftOut} language={choice.language} />}
+          {outcome && <Outcome result={outcome} passages={used === "passages"} />}
+          {reading && !outcome && (
             <p className="border-t border-line p-4 text-lg leading-loose whitespace-pre-line">
               {reading.text}
             </p>

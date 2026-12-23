@@ -90,12 +90,17 @@ export function useListening(): Listening {
 
     let ready = false;
     let lastSound = Date.now();
+    // Opening the speech models takes seconds. What is said meanwhile waits here.
+    const waiting: ArrayBuffer[] = [];
     const connection = { current: null as WebSocket | null };
     let where: string;
     try {
       microphone.current = await openMicrophone(deviceId, {
         onAudio: (audio, loudness) => {
-          if (!ready) return;
+          if (!ready) {
+            waiting.push(audio);
+            return;
+          }
           connection.current?.send(audio);
           if (loudness > SILENT_LEVEL) lastSound = Date.now();
           setLevel(loudness);
@@ -120,6 +125,7 @@ export function useListening(): Listening {
     opened.onmessage = ({ data }) => {
       const message = JSON.parse(data);
       if (message.type === "ready") {
+        for (const audio of waiting.splice(0)) opened.send(audio);
         ready = true;
         lastSound = Date.now();
         setPhase("listening");

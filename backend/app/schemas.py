@@ -430,6 +430,7 @@ class ReadingRead(BaseModel):
 
     code: str
     title: str
+    language: str | None  # empty when the text uses both
     text: str
 
 

@@ -108,6 +108,8 @@ export interface TranscriptLine {
 export interface Reading {
   code: string;
   title: string;
+  /** Empty when the text uses both. */
+  language: Language | null;
   text: string;
 }
 

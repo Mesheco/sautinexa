@@ -166,7 +166,10 @@ def start() -> None:
         if version == APP_VERSION and not in_use(8000):
             webbrowser.open(ADDRESS)  # the shortcut was pressed twice
             return
-        raise Problem("Another SautiNexa is running. Close its black window, then start this one.")
+        raise Problem(
+            "Another SautiNexa is running. Close its black window, then start this one. "
+            "If you cannot find that window, restart the computer."
+        )
     if in_use(PORT):
         raise Problem(f"Another program uses port {PORT}. Restart the computer and try again.")
     print("Starting SautiNexa. The first time can take a minute...", flush=True)
@@ -199,6 +202,15 @@ def start() -> None:
     server.run()
 
 
+def show(problem: str) -> None:
+    """In front of all other windows, because the black window is easily missed."""
+    if sys.platform == "win32":
+        warning_on_top = 0x30 | 0x10000 | 0x40000
+        ctypes.windll.user32.MessageBoxW(None, problem, "SautiNexa did not start", warning_on_top)
+    elif sys.stdin and sys.stdin.isatty():
+        input("\nPress Enter to close this window.")
+
+
 def main() -> int:
     if sys.platform == "win32":
         ctypes.windll.kernel32.SetConsoleTitleW("SautiNexa")
@@ -209,6 +221,8 @@ def main() -> int:
         return 0
     except Problem as error:
         print(f"\n{error}")
+        show(str(error))
+        return 1
     except Exception as error:
         import traceback
 

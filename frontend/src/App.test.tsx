@@ -66,7 +66,8 @@ let screenCalls: { url: string; method?: string; data: unknown }[];
 
 let voiceTests: VoiceTest[];
 let results: ServiceResults;
-const reading = { code: "english", title: "English", text: "The rain has come." };
+const reading = { code: "english", title: "English", language: "en", text: "The rain has come." };
+const swahili = { code: "kiswahili", title: "Kiswahili", language: "sw", text: "Mvua imenyesha." };
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -144,7 +145,7 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
     savedLines = savedLines.map((l) => (l === old ? changed : l));
     return reply(changed);
   }
-  if (url.endsWith("/voice-tests")) return reply({ readings: [reading], results: voiceTests });
+  if (url.endsWith("/voice-tests")) return reply({ readings: [reading, swahili], results: voiceTests });
   if (url.endsWith("/results")) {
     if (data) results = { ...results, ...data };
     return reply(results);
@@ -504,10 +505,11 @@ test("speech is sent to the backend and its words are shown", async () => {
 
   const early = new ArrayBuffer(2);
   const audio = new ArrayBuffer(4);
-  act(() => microphone.onAudio(early, 0.5)); // the backend is not ready yet
+  act(() => microphone.onAudio(early, 0.5)); // the speech models are still opening
+  expect(socket.sent).toEqual([]);
   socket.says({ type: "ready" });
   act(() => microphone.onAudio(audio, 0.5));
-  expect(socket.sent).toEqual([audio]);
+  expect(socket.sent).toEqual([early, audio]);
 
   socket.says({ type: "status", speaking: true, behind_seconds: 0 });
   expect(screen.getByText("Hearing speech…")).toBeTruthy();
@@ -675,6 +677,8 @@ test("reading aloud shows which words were wrong", async () => {
   expect(searchParams.get("reading")).toBe("english");
   expect(searchParams.get("microphone")).toBe("Church mixer");
   FakeSocket.latest.says({ type: "ready" });
+  FakeSocket.latest.says({ type: "left_out" });
+  expect(screen.getByText(/One piece of speech was left out/)).toBeTruthy();
   expect(button("Check accuracy")).toBeTruthy();
   await user.click(button("I have finished"));
   expect(FakeSocket.latest.sent).toContain("stop");
@@ -712,6 +716,14 @@ test("reading aloud shows which words were wrong", async () => {
   expect(screen.getByText("train").tagName).toBe("INS");
   const earlier = await screen.findByRole("list", { name: "Earlier results" });
   expect(earlier.textContent).toContain("words after 1.5 seconds, Church mixer");
+  // Choosing another text puts it in place of the result.
+  await user.click(button("Kiswahili"));
+  expect(screen.getByText(swahili.text)).toBeTruthy();
+  expect(screen.queryByText("train")).toBeNull();
+  await user.selectOptions(screen.getByLabelText("Spoken language"), "en");
+  expect(screen.getByRole("alert").textContent).toContain("Spoken language says English only");
+  await user.selectOptions(screen.getByLabelText("Spoken language"), "auto");
+  expect(screen.queryByRole("alert")).toBeNull();
   // Nothing of the test reaches the transcript.
   await user.click(button("Live service"));
   expect(screen.queryByRole("list", { name: "Transcript lines" })).toBeNull();
