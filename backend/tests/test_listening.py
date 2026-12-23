@@ -5,13 +5,15 @@ import pytest
 from starlette.websockets import WebSocketDisconnect
 
 from app.speech.engine import (
+    LOUDEST,
+    LOUDNESS,
     Heard,
     Line,
-    believable,
     clean,
-    looks_kiswahili,
+    louder,
     read_pcm,
     readable,
+    sounds_kiswahili,
     suspicious,
     to_words,
 )
@@ -124,9 +126,20 @@ def test_a_transcript_is_only_reachable_through_its_own_church(client, service):
         assert socket.receive_json() == {"type": "error", "message": "Service not found"}
 
 
-def test_descriptions_of_sounds_are_removed():
-    assert clean(" [MUSIC] Let us (water running) pray. ♪") == "Let us pray."
-    assert clean("[MUSIC]") == ""
+def test_unknown_letters_are_removed():
+    assert clean("Let us <unk> pray.") == "Let us pray."
+    assert clean("<unk>") == ""
+
+
+def test_quiet_sound_is_made_louder_without_distortion():
+    speech = np.sin(np.arange(16_000) / 5).astype(np.float32)
+    assert np.sqrt(np.mean(louder(speech * 0.005) ** 2)) == pytest.approx(LOUDNESS, rel=0.01)
+    assert np.array_equal(louder(speech * 0.5), speech * 0.5)  # already loud enough
+    knock = speech * 0.005
+    knock[100] = 0.9
+    assert np.abs(louder(knock)).max() <= LOUDEST + 0.001
+    silence = np.zeros(100, dtype=np.float32)
+    assert np.array_equal(louder(silence), silence)
 
 
 def test_audio_is_scaled_for_the_models():
@@ -145,41 +158,30 @@ def test_untrusted_text_is_reported_but_never_saved(client, service, speech):
     assert lines(client, service) == ["Amina"]
 
 
-# What the two models really wrote for the same Kiswahili recordings.
 @pytest.mark.parametrize(
-    ("invented", "second_opinion"),
+    "text",
     [
-        ("I'm not going to make a video about this.", "pia haikuwa na mamlaka ya kupuuza sheria"),
-        ("This is the old house of the village.", "lakini ulipanuliwa na njia ya"),
-        ("I'm a real star. " * 5, "maelfu ya miaka iliyopita mwanaume aliyeitwa aristaches"),
+        "tu katika kitabu cha esaya",
+        # What the English model wrote when it was given Kiswahili
+        "Wakati uliengambo, kwamara akwanza, watu alikwa pengina nasubira",
     ],
 )
-def test_english_invented_from_kiswahili_is_refused(invented, second_opinion):
-    assert not believable(invented, second_opinion, seconds=9)
-
-
-def test_a_runaway_loop_is_refused():
-    assert not believable("We are at the airport. " * 6, "reioiteopardmois", seconds=6)
+def test_kiswahili_is_recognised_by_its_spelling(text):
+    assert sounds_kiswahili(text)
 
 
 @pytest.mark.parametrize(
-    ("spoken", "second_opinion"),
+    "text",
     [
-        ("Holy, holy, holy, holy is the Lord.", "holi holi holi holi is te lord"),
-        ("Praise the Lord. " * 5, ""),
-        # A strong accent, which the second model spells badly
-        ("I will not give up. " * 5, "ayiwile nitudivapo ayiwel netdivapo ayiwele nutedivapo"),
-        ("Romans chapter 8 verse 28", "ltughum shapto eight fos twenty eight"),
+        "there are interesting marble sculptures over some tombs",
+        "Holy, holy, holy, holy is the Lord.",
+        "I will not give up. " * 5,
+        "Romans chapter 8 verse 28",
+        "",
     ],
 )
-def test_real_repetition_and_accents_are_kept(spoken, second_opinion):
-    assert believable(spoken, second_opinion, seconds=8)
-
-
-def test_kiswahili_is_recognised_by_its_small_words():
-    assert looks_kiswahili("tu katika kitabu cha esaya")
-    assert not looks_kiswahili("there are interesting marble sculptures over some tombs")
-    assert not looks_kiswahili("")
+def test_english_and_real_repetition_are_not_taken_for_kiswahili(text):
+    assert not sounds_kiswahili(text)
 
 
 def two_languages():

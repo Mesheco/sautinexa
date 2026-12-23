@@ -28,7 +28,7 @@ try {
 }
 finally { Pop-Location }
 
-# About 500 MB the first time. If the internet drops, run setup again and it continues.
+# About 775 MB the first time. If the internet drops, run setup again and it continues.
 Push-Location $Backend
 try {
     Invoke-Checked "Installing the speech models" { & $projectPython -m app.speech.models }

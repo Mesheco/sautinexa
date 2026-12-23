@@ -51,6 +51,32 @@ On 23 December, lyn reported that the Suggest button did not respond. It was gre
 transcript, and a short transcript gave only a faint message. Now it can always be pressed and
 says clearly what happened. Two full sentences are enough for one key point.
 
+## Changed in 0.7.0: fewer wrong English words
+
+**The problem.** On 23 December lyn read a prepared text aloud on their PC. Much of the transcript
+was wrong: "when the harvest is late" became "when the others are dead", and "mends the fence" became
+"wins the fence".
+
+**The fix.** A new English speech model, NVIDIA Parakeet, replaces Whisper base. Quiet sound is also
+made louder before the model hears it. Wrong words per 100, in Automatic, on 14 FLEURS recordings:
+
+| Sound | 0.6.1 | 0.7.0 |
+| --- | --- | --- |
+| Clear | 12 | 7 |
+| With a strong echo and noise added | 44 | 14 |
+| Very quiet | 16 | 7 |
+| Kiswahili, 10 recordings (its model did not change) | 24 | 24 |
+
+In the first comparison, with 25 recordings, Whisper small made 21 mistakes per 100 in the echo and
+was four times slower than Parakeet. All 12 Bible references spoken by a computer voice were found,
+before and after. Speed in Automatic did not change.
+
+**What this does not show.** We have no recording of lyn's voice or of Kenyan-accented English, and
+the echo was added by a computer. As a hard test, a Kiswahili computer voice read English. In
+Automatic, more than 70 words per 100 were still wrong, against more than 80 before. A strong accent
+can still cause many mistakes. With "English only", Kiswahili was sometimes still written as English:
+10 of 30 pieces, against 9 before.
+
 ## Known limitations
 
 - Topics come from a table of 28 subjects, found by counting words. A Kiswahili speaker should check

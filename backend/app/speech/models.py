@@ -17,7 +17,7 @@ from pathlib import Path
 from app.config import Settings
 
 DOWNLOADS = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models"
-WHISPER = "sherpa-onnx-whisper"
+PARAKEET = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
 OMNILINGUAL = "sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12"
 
 
@@ -37,22 +37,6 @@ class SpeechModel:
         return all((self.folder(models_dir) / name).is_file() for name in self.files)
 
 
-def whisper(size: str, sha256: str, archive_size: int) -> SpeechModel:
-    return SpeechModel(
-        name=f"whisper-{size}",
-        description=f"English speech (Whisper {size})",
-        archive=f"{WHISPER}-{size}.tar.bz2",
-        sha256=sha256,
-        size=archive_size,
-        files=(
-            f"{size}-encoder.int8.onnx",
-            f"{size}-decoder.int8.onnx",
-            f"{size}-tokens.txt",
-            "test_wavs/0.wav",
-        ),
-    )
-
-
 VOICE_DETECTOR = SpeechModel(
     name="silero-vad",
     description="Voice detector (Silero)",
@@ -61,14 +45,21 @@ VOICE_DETECTOR = SpeechModel(
     size=643_854,
     files=("silero_vad.onnx",),
 )
-ENGLISH_MODELS = {
-    "base": whisper(
-        "base", "911b2083efd7c0dca2ac3b358b75222660dc09fb716d64fbfc417ba6c99ff3de", 207_557_382
+ENGLISH_MODEL = SpeechModel(
+    name="parakeet-tdt-0.6b-v2",
+    description="English speech (NVIDIA Parakeet 0.6B)",
+    archive=f"{PARAKEET}.tar.bz2",
+    sha256="6fc4426b54aa549a0019b8a75b8dea59164e71790a37ac56a045ad57f915f714",
+    size=482_440_461,
+    files=(
+        "encoder.int8.onnx",
+        "decoder.int8.onnx",
+        "joiner.int8.onnx",
+        "tokens.txt",
+        "README.md",  # its licence asks us to keep NVIDIA's name with it
+        "test_wavs/0.wav",
     ),
-    "small": whisper(
-        "small", "486a46afbb7ba798507190ffe02fea2dd726049af212e774537efac6afb210a6", 639_387_718
-    ),
-}
+)
 KISWAHILI_MODEL = SpeechModel(
     name="omnilingual-300m",
     description="Kiswahili speech (Omnilingual 300M)",
@@ -176,13 +167,12 @@ def install(model: SpeechModel, models_dir: Path) -> None:
     unpacked.replace(model.folder(models_dir))
 
 
-def needed(settings: Settings) -> tuple[SpeechModel, ...]:
-    return VOICE_DETECTOR, ENGLISH_MODELS[settings.english_model], KISWAHILI_MODEL
+NEEDED = (VOICE_DETECTOR, ENGLISH_MODEL, KISWAHILI_MODEL)
 
 
 def main() -> int:
     settings = Settings()
-    for model in needed(settings):
+    for model in NEEDED:
         if model.installed(settings.models_dir):
             print(f"{model.description}: already installed")
             continue
@@ -198,7 +188,7 @@ def main() -> int:
     from app.speech.engine import SpeechEngine, SpeechError, read_wav
 
     engine = SpeechEngine(settings)
-    english = ENGLISH_MODELS[settings.english_model].folder(settings.models_dir)
+    english = ENGLISH_MODEL.folder(settings.models_dir)
     audio = read_wav(english / "test_wavs/0.wav")[:68_000]  # the first sentence is enough
     names = {"en": "English", "sw": "Kiswahili", "auto": "Automatic"}
     for listen, name in names.items():

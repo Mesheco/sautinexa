@@ -33,10 +33,10 @@ touches the database. Both run on your own computer, so nothing needs the intern
 | The database changes only through migrations | An update can add tables without losing a church's records. |
 | The browser captures the sound | It already lists every microphone and mixer, asks permission, and converts the sound. No extra Windows audio library is needed. |
 | Audio is cut at pauses, not in overlapping pieces | Overlapping pieces hear some words twice, and those then have to be removed. A cut at a pause does not split a word. Speech without a pause is cut after 25 seconds. |
-| One speech library, sherpa-onnx, instead of faster-whisper | It runs Whisper and also the Kiswahili model below. |
-| Whisper for English, Omnilingual for Kiswahili | Whisper was poor at Kiswahili in our test. See `phase-2-report.md`. |
+| One speech library, sherpa-onnx, instead of faster-whisper | It runs both of the models below. |
+| Parakeet for English, Omnilingual for Kiswahili | Parakeet replaced Whisper in 0.7.0, because it made far fewer mistakes in our tests and does not invent sentences. See `phase-6-report.md`. Whisper was also poor at Kiswahili. |
 | The language is found from spelling | The Kiswahili model writes down the sounds of both languages, with the time of each letter. A small table of letter patterns shows which language each word looks like, and where it changes. No extra AI model is needed. |
-| English parts are then written by Whisper | It writes better English, with capital letters and punctuation. If its text looks wrong, the other model's text is kept. |
+| English parts are then written by Parakeet | It writes better English, with capital letters and punctuation. If it misses many words, the other model's text is kept. |
 | Each line has its own language and confidence | One service can use both languages. |
 | Speech recognition has its own thread | If the computer falls behind, sound waits in a queue. It is not dropped. |
 | Sound is never saved | It is private and large. Only the words are kept. |
@@ -103,7 +103,7 @@ Speech models, downloaded by setup from the sherpa-onnx project on GitHub:
 
 | Model | Use | Licence |
 | --- | --- | --- |
-| Whisper base (OpenAI) | English | MIT |
+| Parakeet TDT 0.6B v2 (NVIDIA), converted by the sherpa-onnx project | English | CC BY 4.0. Commercial use is allowed, but the product must credit NVIDIA |
 | Omnilingual ASR 300M (Meta) | Kiswahili | Apache-2.0 |
 | Silero VAD | Finds speech | MIT |
 
