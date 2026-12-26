@@ -33,6 +33,20 @@ on that computer.
   appear. A warning shows when the text and the spoken language do not match.
 - If another SautiNexa is already running, the new one says so in a message in front of the other windows.
 
+## Two languages on the screen (0.12.0)
+
+One tick box shows each verse from the church's Kiswahili Bible and its English Bible, side by side. AI
+translates nothing. Checked on 26 December 2026, on Linux:
+
+- In every chapter of three pairs of Bibles, at every text size, both sides showed the same verses and no word
+  was lost.
+- In Chrome, 189 slides (wide, 4:3 and OBS) had no words cut off. The letters shrank by 10% at most.
+- 466 backend tests passed, with real PostgreSQL 16. 18 were not run because the speech models were not there, and
+  2 apply to only one kind of online copy. The speech code did not change. 61 of 61 dashboard tests passed.
+
+Not checked: Windows, a real projector, or reading it from the back of a church. The letters are a quarter smaller
+than with one language. Church computers that share a church online all need 0.12.0.
+
 ## Test results
 
 On Linux with Python 3.13, Node.js 22 and Chrome, on a computer with four processor cores. The voices were

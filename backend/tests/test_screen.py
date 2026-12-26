@@ -182,6 +182,61 @@ def test_text_size_keeps_the_same_words_on_the_screen(client, service, screen):
     assert verse in [piece["verse"] for piece in state["slide"]["pieces"]]
 
 
+def together(client, screen, on=True):
+    answer = client.patch(f"{screen}/style", json={"both_languages": on})
+    assert answer.status_code == 204
+
+
+def test_one_language_is_the_usual(client, service, screen):
+    project(client, service, "John 3:16")
+    state = now(client, screen)
+    assert state["style"]["both_languages"] is False and state["slide"]["second"] is None
+
+
+@pytest.mark.parametrize(
+    "said, other", [("Zaburi 23:1", "Psalm 23:1"), ("Psalm 23:1", "Zaburi 23:1")]
+)
+def test_both_languages_come_from_the_bibles(client, service, screen, said, other):
+    together(client, screen)
+    shown = project(client, service, said)
+    slide = now(client, screen)["slide"]
+    assert (slide["label"], slide["translation"]) == (shown["label"], shown["translation"])
+    # The words are exactly those that the other Bible has.
+    found = add(client, service, other, "pending")
+    second = slide["second"]
+    assert (second["label"], second["translation"]) == (found["label"], found["translation"])
+    assert {slide["language"], second["language"]} == {"en", "sw"}
+    assert [piece["text"] for piece in second["pieces"]] == [found["verses"][0]["text"]]
+
+
+def test_both_languages_move_together(client, service, screen):
+    together(client, screen)
+    project(client, service, "John 3:16-18")
+    seen = {}
+    for _ in range(12):
+        slide = now(client, screen)["slide"]
+        numbers = [piece["verse"] for piece in slide["pieces"]]
+        assert numbers == [piece["verse"] for piece in slide["second"]["pieces"]]
+        seen.update(dict.fromkeys(numbers))
+        if 20 in seen:
+            break
+        press(client, screen, "next")
+    assert list(seen) == [16, 17, 18, 19, 20]  # also after the end of the passage
+
+
+def test_the_second_language_can_come_and_go(client, service, screen, migrated_url):
+    project(client, service, "Romans 8:28")
+    alone = now(client, screen)["slide"]
+    together(client, screen)
+    assert now(client, screen)["slide"]["second"]["label"] == "Warumi 8:28"
+    together(client, screen, on=False)
+    assert now(client, screen)["slide"] == alone
+    rows = sqlite3.connect(migrated_url.removeprefix("sqlite:///")).execute(
+        "SELECT count(*) FROM projected_slides"
+    )
+    assert rows.fetchone() == (1,)  # the congregation saw one passage, not three
+
+
 def test_pictures(client, screen):
     style = f"{screen}/style"
     assert client.patch(style, json={"theme": "picture"}).status_code == 409

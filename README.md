@@ -3,7 +3,7 @@
 SautiNexa will listen to a live sermon, find the Bible references, and let an operator approve
 each verse before it is projected.
 
-This is version 0.11.1. You can set up churches and services, listen to a microphone or mixer, and
+This is version 0.12.0. You can set up churches and services, listen to a microphone or mixer, and
 read and save a live transcript in English and Kiswahili. It finds the Bible passages that the
 speaker names or quotes, shows their exact text for you to approve, and projects what you choose.
 Afterwards, it keeps a record of each sermon, which you can search and save as a Word or PDF file.
@@ -18,7 +18,7 @@ You need Windows 10 or 11 with 64 bits, about 2.5 GB of free space, and 8 GB of 
 programs, and no commands.
 
 1. If SautiNexa is running, close its black window.
-2. Open `SautiNexa-Setup-0.11.1.exe`. Windows may say "Windows protected your PC", because the installer
+2. Open `SautiNexa-Setup-0.12.0.exe`. Windows may say "Windows protected your PC", because the installer
    has no paid certificate yet. If you got the file from us, press **More info**, then **Run anyway**.
 3. Press **Install**, then **Finish**. A black window opens, and then the dashboard in your browser.
 
@@ -96,6 +96,12 @@ You can try all of this without a projector or a microphone.
 | The two arrows | Go to the slide or verse before or after. Each shows which verse it brings |
 | Hide text | Takes the words away and leaves the background and logo. Show text brings them back |
 | Clear | Empties the screen |
+
+**To show Kiswahili and English together,** tick **Show Kiswahili and English together** in the panel.
+Kiswahili is on the left and English on the right, whichever of the two the preacher used. Both come
+from the Bibles that you chose above the passages. It works for passages, not for the whole sermon. In
+a long verse, the two sides can hold slightly different parts of it, because the languages put words in
+another order.
 
 Only you change the screen. Listening, new passages, and choosing another Bible never do. The small
 picture in the panel shows what the congregation sees. While a passage is on screen, its approval

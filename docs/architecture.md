@@ -75,6 +75,7 @@ touches the database. Both run on your own computer, so nothing needs the intern
 | Only the operator's buttons can change the slide | The code that listens has no way to reach the code that holds the slide. A test listens to new scripture and checks that the slide stays. |
 | A slide keeps its own copy of the verses | Changing the Bible, or anything else, does not change what people are reading. |
 | Long passages are divided by letters, and the projector shrinks text that still does not fit | Every page shows the same slide, and no words are ever cut off. |
+| Two languages are the same verses from two Bibles, never a translation made here | Nobody has to check whether AI translated scripture rightly. Both sides turn the page together, and Kiswahili stays on the left. |
 | The projector keeps its last slide if the connection drops | People should not see an error. After a restart of SautiNexa the screen starts empty, so last week's verse cannot appear. |
 | The projector is a browser window, and OBS opens the same page | No extra program is needed. It can move into the Tauri desktop app later. |
 | Pictures are kept in the database, and SVG is refused | A backup includes them. An SVG file can contain code. |

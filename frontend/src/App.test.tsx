@@ -845,7 +845,14 @@ const emptyScreen: ScreenState = {
   version: 1,
   slide: null,
   hidden: false,
-  style: { theme: "night", font: "clean", text_size: "large", logo: null, background: null },
+  style: {
+    theme: "night",
+    font: "clean",
+    text_size: "large",
+    both_languages: false,
+    logo: null,
+    background: null,
+  },
   projectors: 0,
   obs: 0,
 };
@@ -861,6 +868,7 @@ const romansOnScreen: ScreenState = {
     translation: "KJV",
     translation_name: "King James Version",
     pieces: [{ verse: 28, text: "And we know that all things work together for good" }],
+    second: null,
     page: 1,
     pages: 2,
     previous: "Romans 8:27",
@@ -937,6 +945,30 @@ test("the look of the slides can be changed", async () => {
   expect(screenCalls.map((call) => call.data)).toEqual([{ theme: "blue" }, { text_size: "extra" }]);
   const picture = screen.getByRole<HTMLOptionElement>("option", { name: "My picture" });
   expect(picture.disabled).toBe(true); // there is no picture yet
+});
+
+test("Kiswahili and English can be shown together", async () => {
+  const user = await openService();
+  (await projector()).says(emptyScreen);
+  await user.click(screen.getByLabelText("Show Kiswahili and English together"));
+  expect(screenCalls.map((call) => call.data)).toEqual([{ both_languages: true }]);
+  (await projector()).says({
+    ...romansOnScreen,
+    slide: {
+      ...romansOnScreen.slide!,
+      second: {
+        label: "Warumi 8:28",
+        language: "sw",
+        translation: "NENO",
+        translation_name: "Biblica Neno",
+        pieces: [{ verse: 28, text: "Nasi twajua" }],
+      },
+    },
+    style: { ...emptyScreen.style, both_languages: true },
+  });
+  const preview = screen.getByRole("img", { name: "On screen: Romans 8:28" });
+  // Kiswahili stays on the left, whichever language the preacher used.
+  expect(preview.textContent).toMatch(/Nasi twajua.*And we know.*Warumi 8:28.*Romans 8:28/);
 });
 
 test("a blocked projector window is explained", async () => {
@@ -1368,13 +1400,21 @@ const onScreen: ScreenState = {
     translation: "KJV",
     translation_name: "King James Version",
     pieces: [{ verse: 28, text: "And we know" }],
+    second: null,
     page: 1,
     pages: 1,
     previous: "Romans 8:27",
     next: "Romans 8:29",
   },
   hidden: false,
-  style: { theme: "night", font: "clean", text_size: "large", logo: null, background: null },
+  style: {
+    theme: "night",
+    font: "clean",
+    text_size: "large",
+    both_languages: false,
+    logo: null,
+    background: null,
+  },
   projectors: 1,
   obs: 0,
 };

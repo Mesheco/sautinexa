@@ -136,7 +136,7 @@ def first(new_computer, cloud):
     computer.client.put(f"{computer.service}/scripture/{passage['id']}/projection")
     screen = f"/api/churches/{computer.church}/screen"
     computer.client.put(f"{screen}/images/logo", content=PNG)
-    computer.client.patch(f"{screen}/style", json={"theme": "wine"})
+    computer.client.patch(f"{screen}/style", json={"theme": "wine", "both_languages": True})
     answer = computer.cloud("set-up", address=OWNER, agreed=True).json()
     assert answer["state"] == "on" and answer["good"], answer
     return computer
@@ -165,7 +165,7 @@ def test_a_second_computer_gets_everything(first, second):
         headers={"origin": "http://127.0.0.1:5173"},
     ) as socket:
         style = socket.receive_json()["style"]
-    assert style["theme"] == "wine"
+    assert style["theme"] == "wine" and style["both_languages"] is True
     image = f"/api/churches/{second.church}/screen/images/logo?v={style['logo']}"
     assert second.client.get(image).content == PNG
     assert "already the same" in first.sync()["message"]

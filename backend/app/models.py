@@ -249,6 +249,8 @@ class ChurchStyle(Base):
     theme: Mapped[str] = mapped_column(String(16))
     font: Mapped[str] = mapped_column(String(16))
     text_size: Mapped[str] = mapped_column(String(16))
+    # Shows each verse in Kiswahili and English together. Empty, as before 0.12.0, means no.
+    both_languages: Mapped[bool | None]
 
 
 class ChurchImage(Base):

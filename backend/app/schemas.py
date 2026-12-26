@@ -147,6 +147,7 @@ class StyleChange(BaseModel):
     theme: Literal["night", "blue", "green", "wine", "paper", "picture"] | None = None
     font: Literal["clean", "classic", "round"] | None = None
     text_size: Literal["medium", "large", "extra"] | None = None
+    both_languages: bool | None = None
 
 
 def trimmed(most: int, least: int = 0) -> type[str]:

@@ -1,5 +1,12 @@
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
-import { type Font, imageAddress, type ScreenState, type TextSize, type Theme } from "../api";
+import {
+  type Font,
+  imageAddress,
+  type Passage,
+  type ScreenState,
+  type TextSize,
+  type Theme,
+} from "../api";
 
 export const THEMES: Record<Theme, { name: string; background: string; ink: string; accent: string }> = {
   night: { name: "Black", background: "#000000", ink: "#ffffff", accent: "#f0bf62" },
@@ -39,6 +46,8 @@ export const SIZES: Record<TextSize, { name: string; height: number }> = {
   extra: { name: "Extra large", height: 9.6 },
 };
 const OBS_HEIGHT = 4.6;
+/** Two languages side by side have narrow columns, so their letters are smaller. */
+const BESIDE = 0.75;
 
 /** A size that keeps its place on wide and on square screens. */
 const size = (height: number) => `min(${height}cqh, ${(height * 9) / 16}cqw)`;
@@ -76,8 +85,12 @@ export function Slide({ churchId, state, overVideo = false }: Props) {
   const { slide, hidden, style } = state;
   const theme = THEMES[style.theme];
   const [brokenLogo, setBrokenLogo] = useState<string | null>(null);
-  const height = overVideo ? OBS_HEIGHT : SIZES[style.text_size].height;
-  const page = slide && `${slide.translation} ${slide.label} ${slide.page}/${slide.pages}`;
+  const second = slide?.second;
+  const usual = overVideo ? OBS_HEIGHT : SIZES[style.text_size].height;
+  const height = second ? usual * BESIDE : usual;
+  const page =
+    slide &&
+    `${slide.translation} ${second?.translation} ${slide.label} ${slide.page}/${slide.pages}`;
   const box = useFit(page, hidden, style.font, style.text_size, overVideo);
 
   const logo =
@@ -90,45 +103,54 @@ export function Slide({ churchId, state, overVideo = false }: Props) {
       />
     ) : null;
 
+  // Kiswahili is always on the left, so that everybody keeps reading in the same place.
+  const passages: Passage[] = slide ? (second ? [slide, second] : [slide]) : [];
+  passages.sort((one, other) => other.language.localeCompare(one.language));
+  const columns = second ? "grid grid-cols-2 gap-x-[4cqw]" : "";
+
   const text = slide && !hidden && (
-    <div
-      key={page}
-      lang={slide.language}
-      className="slide-in flex min-h-0 flex-1 flex-col justify-center"
-    >
-      <div ref={box} className="min-h-0 overflow-hidden">
-        <p
-          className="leading-[1.35] text-pretty"
-          style={{ fontSize: `calc(${size(height)} * var(--fit, 1))` }}
-        >
-          {slide.pieces.map((piece) => (
-            <span key={piece.verse}>
-              {slide.pieces.length > 1 && (
-                <sup className="mr-[0.15em] text-[0.55em]" style={{ color: theme.accent }}>
-                  {piece.verse}
-                </sup>
-              )}
-              {piece.text}{" "}
-            </span>
-          ))}
-        </p>
+    <div key={page} className="slide-in flex min-h-0 flex-1 flex-col justify-center">
+      <div ref={box} className={`min-h-0 overflow-hidden ${columns}`}>
+        {passages.map((passage) => (
+          <p
+            key={passage.language}
+            lang={passage.language}
+            className="leading-[1.35] text-pretty"
+            style={{ fontSize: `calc(${size(height)} * var(--fit, 1))` }}
+          >
+            {passage.pieces.map((piece) => (
+              <span key={piece.verse}>
+                {passage.pieces.length > 1 && (
+                  <sup className="mr-[0.15em] text-[0.55em]" style={{ color: theme.accent }}>
+                    {piece.verse}
+                  </sup>
+                )}
+                {piece.text}{" "}
+              </span>
+            ))}
+          </p>
+        ))}
       </div>
-      <p
-        className="shrink-0 font-semibold"
+      <div
+        className={`shrink-0 ${columns}`}
         style={{
           color: theme.accent,
-          fontSize: size(overVideo ? 3.4 : 5),
+          fontSize: size((overVideo ? 3.4 : 5) * (second ? BESIDE : 1)),
           marginTop: size(overVideo ? 1 : 3),
         }}
       >
-        {slide.label}{" "}
-        <span className="text-[0.7em] font-normal opacity-85">{slide.translation_name}</span>
-        {slide.pages > 1 && (
-          <span className="ml-[0.8em] text-[0.7em] font-normal opacity-85">
-            {slide.page}/{slide.pages}
-          </span>
-        )}
-      </p>
+        {passages.map((passage, index) => (
+          <p key={passage.language} lang={passage.language} className="font-semibold">
+            {passage.label}{" "}
+            <span className="text-[0.7em] font-normal opacity-85">{passage.translation_name}</span>
+            {index === 0 && slide.pages > 1 && (
+              <span className="ml-[0.8em] text-[0.7em] font-normal opacity-85">
+                {slide.page}/{slide.pages}
+              </span>
+            )}
+          </p>
+        ))}
+      </div>
     </div>
   );
 

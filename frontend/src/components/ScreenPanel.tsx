@@ -186,6 +186,20 @@ export function ScreenPanel({ church, state, connected, away }: Props) {
         </div>
       </div>
 
+      <label className="flex cursor-pointer items-center gap-2 border-t border-line px-4 py-2">
+        <input
+          type="checkbox"
+          className="size-4 accent-gold"
+          checked={style.both_languages}
+          disabled={busy}
+          onChange={(event) => {
+            const both_languages = event.target.checked;
+            run(() => changeStyle(church.id, { both_languages }));
+          }}
+        />
+        Show Kiswahili and English together
+      </label>
+
       {!away && !hasSecondScreen() && !state.projectors && (
         <p className="border-t border-line px-4 py-2 text-xs text-muted">
           This computer has one screen now. Connect the projector, press the Windows key and P

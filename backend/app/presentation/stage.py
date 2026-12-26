@@ -19,22 +19,39 @@ from sqlalchemy.orm import Session
 from app.models import (
     BibleTranslation,
     BibleVerse,
+    Church,
     ChurchImage,
     ChurchStyle,
     ProjectedSlide,
     ScriptureDetection,
     utc_now,
 )
-from app.presentation.slides import Page, TextSize, make_pages, page_with
-from app.scripture.bible import passage
+from app.presentation.slides import Page, TextSize, make_pages, make_pairs, page_with
+from app.scripture.bible import bible_for, passage
 from app.scripture.parser import Reference
 
 View = Literal["operator", "projector", "obs"]
-DEFAULT_STYLE = {"theme": "night", "font": "clean", "text_size": "large"}
+DEFAULT_STYLE = {
+    "theme": "night",
+    "font": "clean",
+    "text_size": "large",
+    "both_languages": False,
+}
 
 
 class StageError(Exception):
     """Something that the operator asked for cannot be shown. The message says why."""
+
+
+@dataclass(frozen=True)
+class Second:
+    """The same passage in the other language, with a page for each page of the slide."""
+
+    translation: str
+    translation_name: str
+    language: str
+    verses: tuple[tuple[int, str], ...]
+    pages: tuple[Page, ...]
 
 
 @dataclass(frozen=True)
@@ -51,13 +68,22 @@ class Slide:
     verses: tuple[tuple[int, str], ...]
     pages: tuple[Page, ...]
     index: int = 0
+    second: Second | None = None
 
-    def label(self) -> str:
+    def label(self, language: str | None = None) -> str:
         """The verses on this page, such as "John 3:17-18"."""
         page = self.pages[self.index]
         first, last = page[0].verse, page[-1].verse
         reference = Reference(self.book, self.chapter, first, last if last > first else None)
-        return reference.label(self.language)
+        return reference.label(language or self.language)
+
+    def divided(self, size: TextSize) -> "Slide":
+        """The same words on pages for this text size, beginning at the first."""
+        if self.second is None:
+            return replace(self, pages=tuple(make_pages(self.verses, size)), index=0)
+        pages, others = make_pairs(self.verses, self.second.verses, size)
+        second = replace(self.second, pages=tuple(others))
+        return replace(self, pages=tuple(pages), index=0, second=second)
 
 
 @dataclass(eq=False)
@@ -78,6 +104,7 @@ def read_style(session: Session, church_id: uuid.UUID) -> dict[str, Any]:
     query = select(ChurchImage.kind, ChurchImage.version).where(ChurchImage.church_id == church_id)
     images = {kind: version for kind, version in session.execute(query)}
     style = {key: getattr(saved, key) if saved else usual for key, usual in DEFAULT_STYLE.items()}
+    style["both_languages"] = bool(style["both_languages"])
     return {**style, "logo": images.get("logo"), "background": images.get("background")}
 
 
@@ -122,10 +149,23 @@ class Stage:
             "translation": slide.translation,
             "translation_name": slide.translation_name,
             "pieces": [{"verse": piece.verse, "text": piece.text} for piece in page],
+            "second": self._describe_second(slide),
             "page": slide.index + 1,
             "pages": len(slide.pages),
             "previous": self._previous,
             "next": self._next,
+        }
+
+    def _describe_second(self, slide: Slide) -> dict[str, Any] | None:
+        second = slide.second
+        if second is None or not (page := second.pages[slide.index]):
+            return None
+        return {
+            "label": slide.label(second.language),
+            "language": second.language,
+            "translation": second.translation,
+            "translation_name": second.translation_name,
+            "pieces": [{"verse": piece.verse, "text": piece.text} for piece in page],
         }
 
     def watch(self, view: View) -> Watcher:
@@ -193,11 +233,13 @@ class Stage:
         """Reads the saved style again. The words that are on the screen stay on it."""
         with self._changing() as session:
             self._style = read_style(session, self._church_id)
-            if self._slide:
-                pages = tuple(make_pages(self._slide.verses, self._style["text_size"]))
-                here = self._slide.pages[self._slide.index][0]
-                slide = replace(self._slide, pages=pages, index=page_with(pages, here))
-                self._put(session, slide, self._hidden)
+            if old := self._slide:
+                second = None
+                if self._style["both_languages"]:
+                    second = old.second or self._find_second(session, old)
+                slide = replace(old, second=second).divided(self._style["text_size"])
+                here = page_with(slide.pages, old.pages[old.index][0])
+                self._put(session, replace(slide, index=here), self._hidden)
 
     # How it is done
 
@@ -233,9 +275,7 @@ class Stage:
         bible = session.get_one(BibleTranslation, translation)
         if not verses:
             raise StageError(f"The {bible.name} does not have this verse.")
-        words = tuple((verse.verse, verse.text) for verse in verses)
-        size: TextSize = self._style["text_size"]
-        return Slide(
+        slide = Slide(
             service_id=service_id,
             detection_id=detection_id,
             translation=translation,
@@ -243,9 +283,27 @@ class Stage:
             language=bible.language,
             book=verses[0].book,
             chapter=verses[0].chapter,
-            verses=words,
-            pages=tuple(make_pages(words, size)),
+            verses=tuple((verse.verse, verse.text) for verse in verses),
+            pages=(),
         )
+        if self._style["both_languages"]:
+            slide = replace(slide, second=self._find_second(session, slide))
+        return slide.divided(self._style["text_size"])
+
+    def _find_second(self, session: Session, slide: Slide) -> Second | None:
+        """The same verses from the church's Bible in the other language, never a translation
+        made here. None when there is no such Bible, or it leaves these verses out."""
+        other = "en" if slide.language == "sw" else "sw"
+        code = bible_for(session, session.get_one(Church, self._church_id), other)
+        if code is None:
+            return None
+        numbers = [number for number, _ in slide.verses]
+        reference = Reference(slide.book, slide.chapter, numbers[0], numbers[-1])
+        verses = tuple((verse.verse, verse.text) for verse in passage(session, code, reference))
+        if not verses:
+            return None
+        bible = session.get_one(BibleTranslation, code)
+        return Second(code, bible.name, bible.language, verses, pages=())
 
     def _beside(self, session: Session, slide: Slide, step: int) -> BibleVerse | None:
         """The verse after the passage, or before it, in the same book and Bible."""

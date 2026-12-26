@@ -179,6 +179,8 @@ export interface Style {
   theme: Theme;
   font: Font;
   text_size: TextSize;
+  /** Shows each verse in Kiswahili and English together. */
+  both_languages: boolean;
   /** These change with the picture. Null means that there is none. */
   logo: string | null;
   background: string | null;
@@ -188,6 +190,15 @@ export type Theme = "night" | "blue" | "green" | "wine" | "paper" | "picture";
 export type Font = "clean" | "classic" | "round";
 export type TextSize = "medium" | "large" | "extra";
 export type ImageKind = "logo" | "background";
+
+/** Verses from one Bible, as they stand on a slide. */
+export interface Passage {
+  label: string;
+  language: Language;
+  translation: string;
+  translation_name: string;
+  pieces: { verse: number; text: string }[];
+}
 
 /** What the projector shows. The backend sends it to every open page after each change. */
 export interface ScreenState {
@@ -201,6 +212,8 @@ export interface ScreenState {
     translation: string;
     translation_name: string;
     pieces: { verse: number; text: string }[];
+    /** The same verses in the other language. Null when only one language is shown. */
+    second: Passage | null;
     page: number;
     pages: number;
     /** What the Previous and Next buttons would bring. */
@@ -497,7 +510,7 @@ export const changeScreen = (churchId: string, action: ScreenAction, version: nu
 
 export const changeStyle = (
   churchId: string,
-  style: Partial<Pick<Style, "theme" | "font" | "text_size">>,
+  style: Partial<Pick<Style, "theme" | "font" | "text_size" | "both_languages">>,
 ) => request<void>(`${screenPath(churchId)}/style`, style, "PATCH");
 
 export const saveImage = (churchId: string, kind: ImageKind, file: File) =>
