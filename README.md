@@ -1,92 +1,82 @@
 # SautiNexa
 
-**An offline sermon assistant for churches that preach in Kiswahili and English.** It listens to the preacher, finds the Bible verse, and lets a person approve it before the church sees it.
+**SautiNexa listens to a sermon in Kiswahili or English, finds the Bible verse that the preacher names, and shows it on the church screen after a person approves it.** It runs on an ordinary Windows laptop. After the first setup, listening and projecting need no internet.
 
-Made in Kenya for the VisionTech Hackathon, December 2026, by [your name].
+*Example: the preacher says "Warumi nane, ishirini na nane". SautiNexa finds Romans 8:28 and offers it to the volunteer at the computer. The volunteer presses Approve, then Project, and the church reads the verse.*
 
-| About | Where |
+## The problem and the solution
+
+Today, when a preacher names a verse, a volunteer has to search for it by hand and project it before the moment passes.
+
+| The problem in church | What SautiNexa does |
 | --- | --- |
+| **Too slow.** The preacher moves on while the volunteer is still typing | It listens and offers the verse, ready to approve |
+| **Two languages.** Preachers move between Kiswahili and English. We read the public pages of similar products and found none that says it understands spoken Kiswahili | It hears both languages, and can show the verse in Kiswahili, in English, or side by side |
+| **Unreliable internet.** Some of those products need a connection to listen | Listening, finding verses and projecting work offline on the laptop |
+| **Wrong verses.** A mistake on the screen is seen by the whole church | It offers only verses that exist, takes the words from a stored Bible, and waits for a person to approve |
+| **Nothing is kept.** After the service, there is often no written record | It keeps the verses, topics and key points, with search, and Word and PDF files |
+
+**Who it is for:** churches that preach in both languages, have a projector and a Windows laptop, and rely on volunteers.
+
+## The working flow
+
+![Six steps: the preacher speaks, SautiNexa writes the words, finds and checks the verse, a person approves it, the church sees it, and SautiNexa keeps a record](docs/images/working-flow.png)
+
+## The prototype, step by step
+
+This is a working program, not a design. The pictures are real screens from version 0.14.0. For this test, computer voices spoke a short sermon. With real speakers, Kiswahili still has more mistakes than English, as [What we measured](#what-we-measured) shows.
+
+### Steps 1 and 2. Speak and listen
+
+The volunteer chooses the microphone and presses **Start listening**. The preacher speaks as usual. Words appear after each pause, and each line is marked **EN** for English or **SW** for Kiswahili.
+
+<img src="docs/images/step-1-listen.png" width="420" alt="The live transcript, with lines marked EN and SW">
+
+### Step 3. Find and check the verse
+
+When the preacher names or quotes a passage, it appears under **Detected scripture** with its exact text. If SautiNexa had to guess, it says **Check this one**. Here it was not sure about Mathayo 5:3, so it asks the volunteer to compare.
+
+<img src="docs/images/step-2-find.png" width="420" alt="Three passages waiting for the volunteer. Mathayo 5:3 has a gold border and says Check this one">
+
+### Step 4. A person approves
+
+The volunteer presses **Approve**, **Edit** or **Reject**. Nothing goes to the projector by itself.
+
+<img src="docs/images/step-3-approve.png" width="420" alt="Two approved passages, each with a Project button">
+
+### Step 5. Show it to the church
+
+The volunteer presses **Project**. The verse appears on the projector, and in a live stream if the church uses OBS, a free streaming program. A phone on the same Wi-Fi can change the slides. Here one tick box shows both languages, each from a real Bible.
+
+![John 3:16 in Kiswahili on the left and English on the right](docs/images/step-4-project.png)
+
+### Step 6. Keep the sermon record
+
+After the service, SautiNexa suggests topics and key points from the transcript. The church can change them, search old sermons, and save a Word or PDF file. This test sermon was too short for topics, so only key points were suggested.
+
+![The sermon record page](docs/images/step-5-record.png)
+
+### Try it yourself in one minute
+
+You need no microphone and no projector. Start SautiNexa, type `Warumi 8:28` in the box under **Detected scripture**, then press **Add**, **Approve** and **Project**. The small picture in the **Projector** panel shows what the church would see.
+
+## More about the project
+
+| About | Details |
+| --- | --- |
+| Made by | [your name], in Kenya, for the VisionTech Hackathon, December 2026 |
 | Demo video | [link] |
 | Pitch deck | [link] |
-| Version | 0.14.0, for Windows 10 and 11 |
 | Install and use it | [docs/user-guide.md](docs/user-guide.md) |
 
-![The operator's screen, with the live transcript on the left, a detected verse waiting for approval on the right, and the projector preview below](docs/images/operator-screen.png)
-
-*The operator's screen in version 0.5.0, tested with computer voices. Newer versions add more buttons.*
-
-## Contents
-
-1. [The problem](#the-problem)
-2. [The solution](#the-solution)
-3. [How it works, step by step](#how-it-works-step-by-step)
-4. [How the agents work together](#how-the-agents-work-together)
-5. [Architecture](#architecture)
-6. [What we measured](#what-we-measured)
-7. [Safety and privacy](#safety-and-privacy)
-8. [Run it](#run-it)
-9. [How it was built with AI](#how-it-was-built-with-ai)
-10. [Limits and next steps](#limits-and-next-steps)
-11. [Credits and licences](#credits-and-licences)
-
-## The problem
-
-When a preacher names a verse, a volunteer has to find it and project it before the moment passes. Three things make this harder:
-
-- **Two languages.** The preacher moves between Kiswahili and English, often in the same service. We read the public pages of similar products and found none that says it understands spoken Kiswahili.
-- **Unreliable internet.** Some of those products need a connection to listen, or listen offline only on newer Macs.
-- **No record.** After the service, there is often no written record of what was preached.
-
-## The solution
-
-SautiNexa runs on an ordinary Windows laptop beside the projector. After the first setup, listening, finding verses and projecting need no internet.
-
-| It does this | How |
-| --- | --- |
-| Writes the sermon as text | Speech models on the laptop, one for English and one for Kiswahili |
-| Tells the languages apart | Marks each line EN or SW, and starts a new line when the language changes |
-| Finds scripture | Understands spoken references such as "Warumi nane, ishirini na nane", and quotations without a reference |
-| Shows the exact verse | Text comes from five Bibles stored on the laptop. AI never writes a verse |
-| Waits for a person | The operator approves, edits or rejects each verse |
-| Projects it | On a second screen or in OBS, in Kiswahili, in English, or both side by side |
-| Keeps a record | Key points, topics and verses, with search, and Word and PDF files |
-
-A phone on the same Wi-Fi can be the remote control, with no app to install.
-
-![Romans 8:28 in Kiswahili on the left and English on the right](docs/images/two-languages.png)
-
-*The same verse from a Kiswahili Bible and an English Bible. Nothing here is translated by AI.*
-
-## How it works, step by step
-
-```text
-  Preacher speaks
-        |
-        v
-  1. CAPTURE      The browser takes sound from the microphone or mixer
-        v
-  2. DIVIDE       Speech is found, and cut where the speaker pauses
-        v
-  3. WRITE        Sound becomes text, in Kiswahili or English
-        v
-  4. FIND         Rules look for references. Quotations are compared with real Bible text
-        v
-  5. VERIFY       Does the book, chapter and verse exist? If not, it is never offered
-        v
-  6. APPROVE      A PERSON approves, edits or rejects        <-- nothing passes without this
-        v
-  7. PROJECT      The projector and OBS show the slide. A phone can control it
-        v
-  8. REMEMBER     Sermon record, search, Word and PDF
-```
-
-**An example.** The preacher says "Warumi nane, ishirini na nane".
-
-1. The Kiswahili model writes the words, and the line is marked SW.
-2. The rules read "Warumi" as Romans, "nane" as 8 and "ishirini na nane" as 28.
-3. SautiNexa checks that Romans 8:28 exists, and takes its text from the Kiswahili Bible.
-4. The verse appears in the operator's list. If SautiNexa had to guess, it says **Check this one**.
-5. The operator presses **Approve**, then **Project**.
+- [How the agents work together](#how-the-agents-work-together)
+- [Architecture](#architecture)
+- [What we measured](#what-we-measured)
+- [Safety and privacy](#safety-and-privacy)
+- [Run it](#run-it)
+- [How it was built with AI](#how-it-was-built-with-ai)
+- [Limits and next steps](#limits-and-next-steps)
+- [Credits and licences](#credits-and-licences)
 
 ## How the agents work together
 
@@ -107,28 +97,7 @@ We designed SautiNexa as a team of eight agents. Each one has a single job, and 
 
 ### How they coordinate
 
-```text
-   LISTENING SIDE (automatic)                 SCREEN SIDE (only a person)
-
-   Audio --> Transcription <--> Language
-                  |
-                  v
-              Scripture
-                  |
-                  v
-             Verification
-                  |
-                  v
-         +------------------+   Approve,   +--------------+
-         |  Operator's list | -- then ---> | Presentation | --> projector, OBS, phone
-         +------------------+   Project    +--------------+
-                  |                               |
-                  +---------------+---------------+
-                                  v
-                           Sermon record
-
-   Feedback works beside them. It compares what was said with what was written.
-```
+![Audio, Transcription, Language, Scripture and Verification pass work to a person, who approves it for Presentation and the Sermon record. Feedback works beside them](docs/images/agents.png)
 
 - **One coordinator for live listening.** `speech/listening.py` passes each piece of speech along in order. There is no separate AI that manages the others.
 - **Nothing is dropped when the laptop is slow.** Sound waits in a queue, and the dashboard says that it is behind.
@@ -203,8 +172,6 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\start.ps1    # opens the dashboard at http://127.0.0.1:5173
 .\scripts\test.ps1     # runs the tests
 ```
-
-**No microphone?** Type `Warumi 8:28` in the box under **Detected scripture**, then press **Add**, **Approve** and **Project**.
 
 | Folder | What it holds |
 | --- | --- |
