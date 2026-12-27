@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from app.speech.marks import MarksModel
-from app.speech.spelling import UNKNOWN_WORD, WordList, likely_letters, spell
+from app.speech.spelling import UNKNOWN_WORD, WordList, likely_letters, mend, spell
 from app.speech.writing import Writer, clues
 
 LETTERS = ["", "", "", "", " ", *"abcdefghijklmnopqrstuvwxyz"]
@@ -60,6 +60,63 @@ def test_silence_gives_no_words(words):
 def test_likely_words_follow_each_other(words):
     assert words.likelihood("roho", "mtakatifu") > words.likelihood("roho", "kitabu")
     assert words.likelihood("", "xyzxyz") == UNKNOWN_WORD
+
+
+@pytest.mark.parametrize(
+    ("heard", "said"),
+    [
+        ("mbegu iliyo arthini", "mbegu iliyo ardhini"),
+        ("tusichoki kutenda mema", "tusichoke kutenda mema"),
+        ("tutimize hahadi zetu", "tutimize ahadi zetu"),
+        ("tusamee haraka", "tusamehe haraka"),
+        ("tukamshukuru mungu", "tukamshukuru mungu"),  # a real verb that is not in the list
+        ("ndugu wanjikuru", "ndugu wanjikuru"),  # like no real word, so it may be a name
+        ("ikikua kikua", "ikikua kikua"),  # both are real
+        ("", ""),
+    ],
+)
+def test_nearly_right_words_are_mended(words, heard, said):
+    assert mend(heard, words) == said
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "expected"),
+    [
+        # A pause in the middle of a sentence, also before a word that keeps its capital.
+        ("Tulisimama pale.", "Tukamshukuru Mungu pamoja.", None),
+        ("Tunamshukuru Mungu kwa", "Upendo wake.", ("Tunamshukuru Mungu kwa", "upendo wake.")),
+        ("Tunamshukuru", "Mungu wetu.", ("Tunamshukuru", "Mungu wetu.")),
+        ("Karibu", "Wanjikuru.", ("Karibu", "Wanjikuru.")),
+        ("Yohana sura ya tatu.", "Mstari wa kwanza.", ("Yohana sura ya tatu", "mstari wa kwanza.")),
+        # Real ends of sentences.
+        ("Je, unajua?", "Mungu anakupenda.", ("Je, unajua?", "Mungu anakupenda.")),
+        ("", "Amina.", ("", "Amina.")),
+    ],
+)
+def test_lines_are_joined(writer, words, before, after, expected):
+    joined = writer.join(before, after, words)
+    if expected:
+        assert joined == expected
+    assert [w.strip(",.?").lower() for w in " ".join(joined).split()] == [
+        w.strip(",.?").lower() for w in f"{before} {after}".split()
+    ]
+
+
+def test_a_pause_in_a_sentence_leaves_no_mark(writer, words):
+    before, after = writer.join("Nina furaha kubwa kuwaona.", "Nyote siku ya leo.", words)
+    assert (before, after) == ("Nina furaha kubwa kuwaona", "nyote siku ya leo.")
+
+
+def test_a_pause_after_a_sentence_keeps_the_full_stop(writer, words):
+    before = "Tafadhali msalimie jirani yako na umwambie karibu sana."
+    after = "Wiki hii nilikuwa nikitembea sokoni."
+    assert writer.join(before, after, words) == (before, after)
+
+
+def test_ordinary_words_get_no_capital(writer):
+    text = writer.write("tunaomba kanisa liseme asante mungu na nenda nairobi")
+    assert text == "Tunaomba kanisa liseme asante Mungu na nenda Nairobi."
+    assert "Kanisa Katoliki" in writer.write("yeye ni mshiriki wa kanisa katoliki")
 
 
 def test_sentences_get_marks_and_capitals(writer):

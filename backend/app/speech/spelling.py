@@ -26,6 +26,25 @@ UNLIKELY = -9.0
 SILENCE = -0.005  # when the model is this sure of no new letter, nothing else is looked at
 NEVER = -1e18
 
+# Sounds that are easily taken for each other, as in "arthini" for "ardhini".
+ALIKE = (
+    "th dh,th z,dh z,th s,r l,s sh,j ch,b mb,d nd,g ng,k g,p b,t d,e i,o u,a e,f v,gh g,kh h,kh k,"
+    "m mw,n ny,z s,nj j,nz z,m n"
+)
+SWAPS = [tuple(pair.split()) for pair in ALIKE.split(",")]
+SWAPS += [(second, first) for first, second in SWAPS]
+WEAK = "hwy"  # often dropped, or heard where nobody said them
+VOWELS = "aeiou"
+SHORTEST = 4  # letters. Shorter words are like too many others
+USED = 5  # how often a word must have been counted before it may replace another
+
+# How a Kiswahili verb is built: who does it, when, and to whom, before a stem such as "samehe".
+WHO = "ni u a tu m wa i ya li ki vi zi ku pa si ha hatu ham hawa hai hu".split()
+WHEN = ["", *"na li ta me ka ki nge ngali ja si".split()]
+WHOM = ["", *"ni ku mw m wa tu i u ya li ki vi zi ji".split()]
+VERB_STARTS = {who + when + whom for who in WHO for when in WHEN for whom in WHOM}
+COMMON = 10  # how often "kusamehe" was counted, before "samehe" is taken for a stem
+
 Moment = list[tuple[int, float]]  # letters with their likelihood, the best first
 
 
@@ -46,6 +65,11 @@ class WordList:
             self._pair_counts = data["pair_counts"]
             self._total = int(data["total"])
         self._numbers = {word: number for number, word in enumerate(words)}
+        self._stems = {
+            word[2:]
+            for word, count in zip(words, self._counts, strict=True)
+            if word.startswith("ku") and len(word) > 5 and word[-1] in VOWELS and count >= COMMON
+        }
         firsts = self._pairs // len(words)
         self._followers = np.bincount(firsts, minlength=len(words)).tolist()
         self._followed = np.bincount(firsts, self._pair_counts, minlength=len(words)).tolist()
@@ -53,6 +77,27 @@ class WordList:
 
     def __contains__(self, word: str) -> bool:
         return word in self._numbers
+
+    def count(self, word: str) -> int:
+        number = self._numbers.get(word)
+        return 0 if number is None else self._counts[number]
+
+    def is_verb(self, word: str) -> bool:
+        """Every verb has thousands of forms, and many real ones are not in the list."""
+        for at in range(1, len(word) - 3):
+            stem = word[at:]
+            if (
+                word[:at] in VERB_STARTS
+                and (
+                    stem in self._stems
+                    or (stem[-1] == "e" and f"{stem[:-1]}a" in self._stems)
+                    # "hatuchoki", but never "tusichoki"
+                    or (stem[-1] == "i" and word[:2] in ("ha", "hu", "si"))
+                    and f"{stem[:-1]}a" in self._stems
+                )
+            ):
+                return True
+        return False
 
     def _likelihood(self, before: str, word: str) -> float:
         """As a logarithm. An empty word before means that the sentence starts here."""
@@ -135,3 +180,41 @@ def spell(moments: list[Moment], letters: Sequence[str], words: WordList) -> str
         return add(quiet, spoken) + worth + unfinished
 
     return max(paths.items(), key=final)[0].strip()
+
+
+def alike(word: str) -> set[str]:
+    """What this word would be if one sound had been taken for another, dropped or added."""
+    found = set()
+    for heard, said in SWAPS:
+        at = word.find(heard)
+        while at >= 0:
+            found.add(word[:at] + said + word[at + len(heard) :])
+            at = word.find(heard, at + 1)
+    for at, letter in enumerate(word):
+        before, after = word[:at], word[at:]
+        if letter in VOWELS:
+            found.update(before + weak + after for weak in WEAK)
+            found.add(before + letter + after)
+        if letter in WEAK or before.endswith(letter):
+            found.add(before + after[1:])
+    return found - {word}
+
+
+def mend(text: str, words: WordList) -> str:
+    """Replaces words that do not exist by a real word that sounds nearly the same.
+
+    Names and other words that are like no real word stay as they were heard.
+    """
+
+    def mended(word: str) -> str:
+        if len(word) < SHORTEST or simple(word) in words or words.is_verb(word):
+            return word
+        # In a fixed order, so that the same sound always gives the same word.
+        near = sorted(alike(word))
+        best = max(near, key=words.count, default=word)
+        if words.count(best) >= USED:
+            return best
+        verbs = [other for other in near if words.is_verb(other)]
+        return verbs[0] if len(verbs) == 1 else word
+
+    return " ".join(mended(word) for word in text.split())

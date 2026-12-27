@@ -133,6 +133,9 @@ export function useListening(): Listening {
         setStatus({ speaking: message.speaking, behindSeconds: message.behind_seconds });
       } else if (message.type === "line") {
         setLines((earlier) => [...earlier, message.line]);
+      } else if (message.type === "line_changed") {
+        const changed = message.line;
+        setLines((earlier) => earlier.map((line) => (line.id === changed.id ? changed : line)));
       } else if (message.type === "scripture") {
         setDetections((earlier) => [...earlier, message.detection]);
       } else if (message.type === "result") {

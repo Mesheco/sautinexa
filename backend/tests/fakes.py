@@ -64,6 +64,12 @@ class FakeSpeech:
             raise text
         return text if isinstance(text, Heard) else one_line(text, "sw" if listen == "sw" else "en")
 
+    def join(self, before, after):
+        """Says that a sentence goes on when the first line ends with "na."."""
+        if before.endswith("na."):
+            return before[:-1], after.lower()
+        return before, after
+
 
 def listen(client, service, language="en", headers=DASHBOARD):
     return client.websocket_connect(

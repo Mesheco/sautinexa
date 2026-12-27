@@ -6,12 +6,14 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from app.pilot.meter import Meter, Use
 from app.speech.engine import SAMPLE_RATE, Line, SpeechEngine, Utterance, read_pcm
 from app.speech.language import Language, Listen
+
+PAUSE = 2.0  # seconds. After a longer one, a new line starts a new sentence
 
 logger = logging.getLogger(__name__)
 
@@ -38,13 +40,16 @@ class Listening:
         engine: SpeechEngine,
         listen: Listen,
         save: Callable[[Utterance, Line], dict[str, Any]],
+        change: Callable[[dict[str, Any], str], dict[str, Any] | None],
         notify: Notify,
         find_scripture: Callable[[dict[str, Any]], list[dict[str, Any]]] = lambda line: [],
     ) -> None:
         self._engine = engine
         self._listen = listen
         self._previous: Language | None = None  # the language of the last line
+        self._last: tuple[dict[str, Any], int] | None = None  # that line, and the sample it ended
         self._save = save
+        self._change = change
         self._notify = notify
         self._find_scripture = find_scripture
         self._audio: queue.Queue[tuple[bytes, float] | None] = queue.Queue()
@@ -109,12 +114,27 @@ class Listening:
             heard = self._engine.transcribe(utterance.samples, self._listen, self._previous)
             for line in heard.lines:
                 self._previous = line.language
+                line = self._joined(utterance.start + line.start, line)
                 saved = self._save(utterance, line)
+                end = len(utterance.samples) if line.end is None else line.end
+                self._last = saved, utterance.start + end
                 self._notify({"type": "line", "line": saved})
                 self._report_scripture(saved)
             if heard.left_out:
                 self._notify({"type": "left_out"})
             self._note_delay(utterance.start + len(utterance.samples))
+
+    def _joined(self, start: int, line: Line) -> Line:
+        """A pause can come in the middle of a sentence. Then the line before is written again."""
+        if self._last is None or line.language != "sw":
+            return line
+        last, end = self._last
+        if last["language"] != "sw" or start - end > PAUSE * SAMPLE_RATE:
+            return line
+        before, after = self._engine.join(last["text"], line.text)
+        if before != last["text"] and (changed := self._change(last, before)):
+            self._notify({"type": "line_changed", "line": changed})
+        return replace(line, text=after)
 
     def _note_delay(self, end: int) -> None:
         """How long ago the last sound of this speech came in."""

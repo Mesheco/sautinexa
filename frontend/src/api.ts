@@ -134,6 +134,8 @@ export interface TestResult {
   /** Null when too little of the text was heard to count anything. */
   test: VoiceTest | null;
   steps: { kind: "same" | "changed" | "missed" | "added"; said: string; heard: string }[];
+  /** The same words with their capitals and punctuation. */
+  written: string;
   missed: string[];
   wrong: string[];
 }

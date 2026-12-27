@@ -515,6 +515,8 @@ test("speech is sent to the backend and its words are shown", async () => {
   expect(screen.getByText("Hearing speech…")).toBeTruthy();
   socket.says({ type: "line", line: line("l2", "Karibuni.") });
   expect(shownLines()).toEqual(["Welcome.", "Karibuni."]);
+  socket.says({ type: "line_changed", line: line("l2", "Karibuni,") });
+  expect(shownLines()).toEqual(["Welcome.", "Karibuni,"]);
 
   await user.click(button("Stop"));
   expect(closeMicrophone).toHaveBeenCalled();
@@ -522,7 +524,7 @@ test("speech is sent to the backend and its words are shown", async () => {
   socket.says({ type: "line", line: line("l3", "Amina.") });
   socket.says({ type: "done" });
   socket.closes();
-  expect(shownLines()).toEqual(["Welcome.", "Karibuni.", "Amina."]);
+  expect(shownLines()).toEqual(["Welcome.", "Karibuni,", "Amina."]);
   expect(button("Start listening")).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
 });
@@ -703,12 +705,14 @@ test("reading aloud shows which words were wrong", async () => {
       { kind: "same", said: "the", heard: "the" },
       { kind: "changed", said: "rain", heard: "train" },
     ],
+    written: "The train.",
     missed: [],
     wrong: [],
   });
   FakeSocket.latest.says({ type: "done" });
   FakeSocket.latest.closes();
 
+  expect(await screen.findByText("The train.")).toBeTruthy();
   expect((await screen.findByRole("status")).textContent).toBe(
     "1 of 4 words wrong (25 in every 100)",
   );

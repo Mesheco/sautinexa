@@ -21,6 +21,9 @@ class Run(Protocol):
 
     def save(self, utterance: Utterance, line: Line) -> dict[str, Any]: ...
 
+    def change(self, line: dict[str, Any], text: str) -> dict[str, Any] | None:
+        """Writes the end of a saved line differently, unless a person changed or deleted it."""
+
     def find_scripture(self, line: dict[str, Any]) -> list[dict[str, Any]]: ...
 
     def end(self, measured: Measured) -> list[dict[str, Any]]:
@@ -30,8 +33,8 @@ class Run(Protocol):
 async def follow(websocket: WebSocket, language: Listen, begin: Callable[[], Run]) -> None:
     """The dashboard sends 16 kHz, 16-bit audio, then the word "stop".
 
-    SautiNexa answers with JSON messages: ready, status, line, scripture, left_out, result, done
-    or error.
+    SautiNexa answers with JSON messages: ready, status, line, line_changed, scripture,
+    left_out, result, done or error.
     """
     if not from_our_page(websocket):
         await websocket.close(1008)
@@ -72,7 +75,7 @@ async def follow(websocket: WebSocket, language: Listen, begin: Callable[[], Run
                 state.listening_lock.release()
         send(message)
 
-    listening = Listening(state.speech, language, run.save, notify, run.find_scripture)
+    listening = Listening(state.speech, language, run.save, run.change, notify, run.find_scripture)
     listening.start()
     sender = asyncio.create_task(send_messages(websocket, messages))
     try:

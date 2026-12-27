@@ -121,6 +121,15 @@ class ServiceRun:
             session.commit()
             return to_line(segment, self._audio).model_dump(mode="json")
 
+    def change(self, line: dict[str, Any], text: str) -> dict[str, Any] | None:
+        with Session(self._state.engine) as session:
+            segment = session.get(TranscriptSegment, uuid.UUID(line["id"]))
+            if segment is None or segment.text != line["text"]:
+                return None
+            segment.text = text
+            session.commit()
+            return to_line(segment, self._audio).model_dump(mode="json")
+
     def find_scripture(self, line: dict[str, Any]) -> list[dict[str, Any]]:
         if self._finder is None:
             return []

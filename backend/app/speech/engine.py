@@ -15,7 +15,7 @@ import numpy as np
 from app.config import HOW_TO_REPAIR, Settings
 from app.speech.language import Language, Listen, Word, evidence, find_languages
 from app.speech.models import ENGLISH_MODEL, KISWAHILI_MODEL, VOICE_DETECTOR
-from app.speech.spelling import Moment, WordList, likely_letters, spell
+from app.speech.spelling import Moment, WordList, likely_letters, mend, spell
 from app.speech.writing import Writer
 
 logger = logging.getLogger(__name__)
@@ -440,8 +440,15 @@ class SpeechEngine:
         if not moments:
             return heard  # the words cannot be checked on this computer
         model = self._recognisers["sw"]
-        text = spell(moments, model.letters, model.words)
+        text = mend(spell(moments, model.letters, model.words), model.words)
         return model.writer.write(text if readable(text) else heard)
+
+    def join(self, before: str, after: str) -> tuple[str, str]:
+        """Two Kiswahili lines with only a short pause between, as one text would be written."""
+        model = self._recognisers.get("sw")
+        if not isinstance(model, KiswahiliModel):
+            return before, after
+        return model.writer.join(before, after, model.words)
 
     def _hear_letters(self, samples: np.ndarray) -> Letters:
         """What the Kiswahili model hears. It spells English too, though less well.

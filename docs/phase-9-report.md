@@ -1,6 +1,6 @@
 # Phase 9 report, part 1: installer and pilot
 
-23 December 2026, version 0.11.1. Updated 27 December 2026 for 0.13.0
+23 December 2026, version 0.11.1. Updated 27 December 2026 for 0.14.0
 
 ## What is new
 
@@ -77,6 +77,27 @@ chosen on 60 other recordings. These are people reading aloud, not preaching.
 - Grammar is not corrected, because the record must show what was said.
 - **Not tried:** the new parts could not run in Wine (the same processor error as before), only load. If they do not
   load on a computer, Kiswahili works as in 0.12.0.
+
+## Auto-correct and capitals (0.14.0)
+
+On a real Windows computer, 0.13.0 wrote 16 of 87 Kiswahili words wrong (built-in microphone, one
+reader); 0.12.0 wrote 23 wrong. Some of those 16 were not words at all, such as "arthini".
+
+- **Auto-correct.** A word that is not in the list, and is not built like a Kiswahili verb, is
+  replaced by a real word that differs by one sound that is easily mistaken (th and dh, r and l, a
+  dropped h). Words that are like no real word stay, because they may be names. On 182 recordings
+  of other speakers it changed 27 words: 13 became right, 4 had been right, and 10 were wrong both
+  before and after. Wrong words went from 19.9 to 19.5 per 100 (KeyStats) and 12.4 to 12.0 (FLEURS), in a
+  trial outside the program. So it removes odd words, but hardly changes the total. None of 51 Kenyan names was changed.
+- **Capitals.** Ordinary words such as "kanisa", "asante" and "nenda" had a capital in the middle of
+  a sentence, because the counted texts use them in titles and quotations. That is corrected.
+- **Pauses.** Every pause ended the sentence. Now, when the next Kiswahili line starts within two
+  seconds, SautiNexa looks at both lines, and can take away the full stop and the capital. In the
+  reading text it kept 10 of 11 real sentence ends, and joined 27 of 30 pauses inside sentences. The
+  limit was chosen on that same text and a page of our own sentences, so expect less in a real
+  sermon. A line that a person corrected is not touched. English lines are not joined.
+- **Check accuracy** compared words in small letters and showed only those. It now also shows the
+  text with its capitals and punctuation.
 
 ## Test results
 

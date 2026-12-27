@@ -110,6 +110,7 @@ def test_reading_aloud_counts_wrong_words(client, service, speech):
         {"kind": "changed", "said": "market", "heard": "basket"},
         {"kind": "missed", "said": "seed", "heard": ""},
     ]
+    assert result["written"] == heard  # with its capitals and punctuation
     [saved] = results(client, service)
     assert saved == result["test"]
     assert (saved["microphone"], saved["language"]) == ("Church mixer", "auto")

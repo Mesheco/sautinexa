@@ -57,6 +57,10 @@ class TestRun:
             heard=None,
         ).model_dump(mode="json")
 
+    def change(self, line: dict[str, Any], text: str) -> dict[str, Any]:
+        self._text[-1] = text
+        return {**line, "text": text}
+
     def find_scripture(self, line: dict[str, Any]) -> list[dict[str, Any]]:
         if self._finder:
             self._found += [
@@ -103,6 +107,7 @@ class TestRun:
                 "steps": [
                     {"kind": step.kind, "said": step.said, "heard": step.heard} for step in steps
                 ],
+                "written": " ".join(self._text),
                 "missed": [one.label() for one in missed],
                 "wrong": [one.label() for one in wrong],
             }

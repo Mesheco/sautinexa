@@ -193,7 +193,8 @@ function Outcome({ result, passages }: { result: TestResult; passages: boolean }
         <>
           <p className="mt-1 text-muted">
             <del className="text-alert">Red</del> words were not heard.{" "}
-            <ins className="text-gold no-underline">Gold</ins> is what SautiNexa wrote.
+            <ins className="text-gold no-underline">Gold</ins> is what SautiNexa wrote. Capitals and
+            punctuation are not counted, so they are left out here.
           </p>
           <p className="mt-3 text-base leading-loose">
             {result.steps.map((step, index) => (
@@ -210,6 +211,8 @@ function Outcome({ result, passages }: { result: TestResult; passages: boolean }
               </span>
             ))}
           </p>
+          <h4 className="mt-4 font-medium">As it is written in a service</h4>
+          <p className="mt-1 text-base leading-loose">{result.written}</p>
         </>
       )}
     </div>

@@ -46,6 +46,45 @@ def test_speech_is_shown_live_and_saved(client, service):
     assert client.get(f"{service}/transcript").json() == shown
 
 
+@pytest.mark.parametrize(
+    ("pause", "language", "expected"),
+    [
+        (1, "sw", ["Tuombe na", "tuimbe."]),
+        (3, "sw", ["Tuombe na.", "Tuimbe."]),
+        (1, "en", ["Tuombe na.", "Tuimbe."]),
+    ],
+)
+def test_a_short_pause_does_not_end_a_kiswahili_sentence(
+    client, service, speech, pause, language, expected
+):
+    speech.texts = iter(["Tuombe na.", "Tuimbe."])
+    with listen(client, service, language) as socket:
+        for sound in (SPEECH, *[SILENCE] * pause, SPEECH):
+            socket.send_bytes(sound)
+        socket.send_text("stop")
+        messages = read_until_closed(socket)
+
+    assert lines(client, service) == expected
+    changed = [m["line"]["text"] for m in messages if m["type"] == "line_changed"]
+    assert changed == (expected[:1] if expected[0] == "Tuombe na" else [])
+
+
+def test_a_line_that_a_person_corrected_is_not_written_again(client, service, speech):
+    speech.texts = iter(["Tuombe na.", "Tuimbe."])
+    with listen(client, service, "sw") as socket:
+        socket.send_bytes(SPEECH)
+        socket.send_bytes(SILENCE)
+        wait_for(lambda: lines(client, service))
+        [line] = client.get(f"{service}/transcript").json()
+        client.patch(f"{service}/transcript/{line['id']}", json={"text": "Tuombe sana."})
+        socket.send_bytes(SPEECH)
+        socket.send_text("stop")
+        messages = read_until_closed(socket)
+
+    assert lines(client, service)[0] == "Tuombe sana."
+    assert "line_changed" not in [m["type"] for m in messages]
+
+
 def test_listening_again_adds_to_the_same_transcript(client, service):
     for _ in range(2):
         with listen(client, service) as socket:
