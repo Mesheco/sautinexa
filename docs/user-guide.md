@@ -3,7 +3,7 @@
 SautiNexa will listen to a live sermon, find the Bible references, and let an operator approve
 each verse before it is projected.
 
-This is version 0.14.0. You can set up churches and services, listen to a microphone or mixer, and
+This is version 0.15.0. You can set up churches and services, listen to a microphone or mixer, and
 read and save a live transcript in English and Kiswahili. It finds the Bible passages that the
 speaker names or quotes, shows their exact text for you to approve, and projects what you choose.
 Afterwards, it keeps a record of each sermon, which you can search and save as a Word or PDF file.
@@ -18,7 +18,7 @@ You need Windows 10 or 11 with 64 bits, about 2.5 GB of free space, and 8 GB of 
 programs, and no commands.
 
 1. If SautiNexa is running, close its black window.
-2. Open `SautiNexa-Setup-0.14.0.exe`. Windows may say "Windows protected your PC", because the installer
+2. Open `SautiNexa-Setup-0.15.0.exe`. Windows may say "Windows protected your PC", because the installer
    has no paid certificate yet. If you got the file from us, press **More info**, then **Run anyway**.
 3. Press **Install**, then **Finish**. A black window opens, and then the dashboard in your browser.
 
@@ -154,6 +154,30 @@ words, all of them must be in the same line.
 
 A saved file is no longer protected by SautiNexa. If a transcript has private matters in it, such as
 a prayer request, delete those lines or leave the transcript out before you share the file.
+
+## Make a lesson and a quiz
+
+1. Approve at least one passage in **Live service**, and write a title and key points in **Sermon record**.
+2. Press **Lesson and quiz**, then **Make a lesson**. The title, key points and approved passages are
+   copied. If you change the sermon record later, the lesson stays as it is.
+3. Add objectives, activities and questions to talk about. A change is saved when you leave its box.
+4. Press **Suggest questions**. Remove the ones that you do not like, or press **Suggest other
+   questions**. With **Write a question** you add your own, in one language.
+5. Read everything, then press **Approve for learners**.
+6. Press **Open the quiz**. Each learner chooses **Kabla ya somo** (before the lesson), writes a
+   nickname and answers. Then teach the lesson.
+7. Afterwards, each learner chooses **Baada ya somo** and the same nickname. Now they see the right
+   answers. Press **Funga** to see the results of everybody.
+
+To change an approved lesson, press **Change the lesson**. If learners have answered, delete their
+results first, because answers to other questions cannot be compared.
+
+Good to know:
+
+- A learner who closes the quiz is back in the dashboard, so stay beside the computer.
+- Learners write a nickname, not a full name. Ask a parent or guardian before children take part.
+- Lessons and results stay on this computer and in its backups. Cloud sync does not send them.
+- The change shows what learners remember from the same questions. It does not prove more than that.
 
 ## Back up and restore
 

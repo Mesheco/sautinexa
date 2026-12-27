@@ -6,7 +6,7 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "0.14.0"
+APP_VERSION = "0.15.0"
 # The Windows installer adds this file. Installed, the program's folder is replaced by each update,
 # so everything that must stay is in another folder.
 INSTALLED = (BACKEND_DIR / "installed.txt").is_file()

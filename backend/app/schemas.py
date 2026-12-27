@@ -470,3 +470,113 @@ class ResultRow(BaseModel):
 
 class ServiceResults(ServiceCheckChange):
     rows: list[ResultRow]
+
+
+LessonLines = Annotated[list[trimmed(500, 1)], Field(max_length=20)]
+
+
+class LessonChange(BaseModel):
+    """Only the parts that are sent are changed."""
+
+    title: trimmed(160) = ""
+    objectives: LessonLines = []
+    points: LessonLines = []
+    activities: LessonLines = []
+    discussion: LessonLines = []
+
+
+class QuestionText(BaseModel):
+    question: str
+    quote: str  # a Bible verse, or empty in a teacher's own question
+    options: list[str]
+
+
+class AnswerText(QuestionText):
+    explanation: str  # the whole verse, or the teacher's words
+    reference: str  # empty in a teacher's own question
+    bible: str
+
+
+class LessonQuestion(BaseModel):
+    id: str
+    kind: Literal["gap", "reference", "true_false", "written"]
+    answer: int
+    texts: dict[Literal["en", "sw"], AnswerText]
+
+
+class QuestionWrite(BaseModel):
+    """A question in the teacher's own words. It is kept in the language that they chose."""
+
+    language: Literal["en", "sw"]
+    question: trimmed(300, 1)
+    options: Annotated[list[trimmed(120, 1)], Field(min_length=2, max_length=4)]
+    answer: Annotated[int, Field(ge=0, le=3)]
+    explanation: trimmed(500) = ""
+
+
+class LessonPassage(BaseModel):
+    labels: dict[Literal["en", "sw"], str]
+    texts: dict[Literal["en", "sw"], str]
+
+
+class LessonRead(BaseModel):
+    title: str
+    objectives: list[str]
+    points: list[KeyPoint]
+    activities: list[str]
+    discussion: list[str]
+    passages: list[LessonPassage]
+    questions: list[LessonQuestion]
+    approved_at: datetime | None
+    approved_by: str
+    learners: int
+    # What the Bibles in this lesson ask to be shown with their text.
+    licences: list[str]
+
+
+class QuizQuestion(BaseModel):
+    """What a learner sees. It does not say which answer is right."""
+
+    id: str
+    texts: dict[Literal["en", "sw"], QuestionText]
+
+
+class QuizRead(BaseModel):
+    title: str
+    questions: list[QuizQuestion]
+
+
+class QuizAnswers(BaseModel):
+    nickname: trimmed(30, 1)
+    language: Literal["en", "sw"]
+    answers: Annotated[dict[str, int], Field(max_length=60)]
+
+
+class QuizResult(BaseModel):
+    """After the lesson, a learner sees the right answers. Before it, they would spoil the quiz."""
+
+    right: int | None
+    total: int
+    questions: list[LessonQuestion]
+
+
+class LearnerRead(BaseModel):
+    id: uuid.UUID
+    nickname: str
+    before: int | None  # right answers. Empty until they finish
+    after: int | None
+
+
+class QuestionScore(BaseModel):
+    """Only learners who did both quizzes are counted, so the two numbers can be compared."""
+
+    id: str
+    before: int
+    after: int
+
+
+class LearnersRead(BaseModel):
+    total: int  # questions in the quiz
+    learners: list[LearnerRead]
+    both: int  # learners who did both quizzes
+    questions: list[QuestionScore]

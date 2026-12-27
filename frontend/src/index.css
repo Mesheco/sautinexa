@@ -12,6 +12,12 @@
   --color-gold: #e3a93f;
   --color-ok: #67c597;
   --color-alert: #f08a74;
+  /* Light and calm, for learners who read the quiz in an ordinary room. */
+  --color-paper: #f7f6f1;
+  --color-text: #1c2a24;
+  --color-soft: #55645c;
+  --color-leaf: #1f6b4a;
+  --color-rust: #a8402a;
 }
 
 @layer base {

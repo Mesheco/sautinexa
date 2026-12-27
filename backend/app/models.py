@@ -374,6 +374,59 @@ class ServiceCheck(Base):
     wrong_on_screen: Mapped[int | None]
 
 
+# Lessons and quizzes. They stay on this computer and in its backups, and do not sync, because they
+# say how a person did. A learner is known by a nickname only.
+
+
+class Lesson(Base):
+    """What a teacher made from the sermon of one service."""
+
+    __tablename__ = "lessons"
+
+    service_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("services.id", ondelete="CASCADE"), primary_key=True
+    )
+    title: Mapped[str] = mapped_column(String(160))
+    # Copied from the sermon record, so that a later change there cannot change an approved lesson.
+    points: Mapped[list[str]] = mapped_column(JSON)
+    passages: Mapped[list[list[int | None]]] = mapped_column(JSON)  # book, chapter, first, last
+    objectives: Mapped[list[str]] = mapped_column(JSON, default=list)
+    activities: Mapped[list[str]] = mapped_column(JSON, default=list)
+    discussion: Mapped[list[str]] = mapped_column(JSON, default=list)
+    questions: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    # Empty until a teacher approves the lesson. Learners see nothing before that.
+    approved_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    approved_by: Mapped[str] = mapped_column(String(120), default="")
+
+
+class Learner(Base):
+    __tablename__ = "learners"
+    __table_args__ = (UniqueConstraint("service_id", "nickname"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    service_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("lessons.service_id", ondelete="CASCADE")
+    )
+    nickname: Mapped[str] = mapped_column(String(30))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+
+
+class QuizAttempt(Base):
+    """One learner's answers, before or after the lesson."""
+
+    __tablename__ = "quiz_attempts"
+    __table_args__ = (CheckConstraint("stage IN ('before', 'after')", name="stage_known"),)
+
+    learner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("learners.id", ondelete="CASCADE"), primary_key=True
+    )
+    stage: Mapped[str] = mapped_column(String(8), primary_key=True)
+    language: Mapped[str] = mapped_column(String(8))
+    # The option that was chosen for each question, by the question's identity.
+    answers: Mapped[dict[str, int]] = mapped_column(JSON)
+    finished_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+
+
 class SyncLink(Base):
     """A church that this computer keeps the same as its online copy.
 

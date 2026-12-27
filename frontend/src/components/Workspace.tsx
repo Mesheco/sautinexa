@@ -5,13 +5,19 @@ import { useSession } from "../session";
 import type { Listening } from "../useListening";
 import { useScreen } from "../useScreen";
 import { CheckPage } from "./CheckPage";
+import { LessonPage } from "./LessonPage";
 import { RecordPage } from "./RecordPage";
 import { ScreenPanel } from "./ScreenPanel";
 import { ScripturePanel } from "./ScripturePanel";
 import { TranscriptPanel } from "./TranscriptPanel";
 
-export type Tab = "live" | "record" | "check";
-const TABS: Record<Tab, string> = { live: "Live service", record: "Sermon record", check: "Check accuracy" };
+export type Tab = "live" | "record" | "lesson" | "check";
+const TABS: Record<Tab, string> = {
+  live: "Live service",
+  record: "Sermon record",
+  lesson: "Lesson and quiz",
+  check: "Check accuracy",
+};
 
 interface Props {
   church: Church;
@@ -66,6 +72,8 @@ export function Workspace({
       </div>
       {tab === "check" ? (
         <CheckPage key={service.id} service={service} listening={listening} away={away} />
+      ) : tab === "lesson" ? (
+        <LessonPage key={service.id} service={service} />
       ) : tab === "record" ? (
         <RecordPage key={service.id} service={service} />
       ) : (

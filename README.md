@@ -2,6 +2,8 @@
 
 **SautiNexa listens to a sermon in Kiswahili or English, finds the Bible verse that the preacher names, and shows it on the church screen after a person approves it.** It runs on an ordinary Windows laptop. After the first setup, listening and projecting need no internet.
 
+**After the service, the same sermon becomes a lesson.** A teacher approves it, and learners do a short quiz before and after, in Kiswahili or English, without internet.
+
 *Example: the preacher says "Warumi nane, ishirini na nane". SautiNexa finds Romans 8:28 and offers it to the volunteer at the computer. The volunteer presses Approve, then Project, and the church reads the verse.*
 
 ## The problem and the solution
@@ -15,6 +17,7 @@ Today, when a preacher names a verse, a volunteer has to search for it by hand a
 | **Unreliable internet.** Some of those products need a connection to listen | Listening, finding verses and projecting work offline on the laptop |
 | **Wrong verses.** A mistake on the screen is seen by the whole church | It offers only verses that exist, takes the words from a stored Bible, and waits for a person to approve |
 | **Nothing is kept.** After the service, there is often no written record | It keeps the verses, topics and key points, with search, and Word and PDF files |
+| **The teaching ends on Sunday.** Nobody knows what people remember | It turns the sermon into a lesson with a quiz, and compares the answers before and after |
 
 **Who it is for:** churches that preach in both languages, have a projector and a Windows laptop, and rely on volunteers.
 
@@ -24,7 +27,7 @@ Today, when a preacher names a verse, a volunteer has to search for it by hand a
 
 ## The prototype, step by step
 
-This is a working program, not a design. The pictures are real screens from version 0.14.0. For this test, computer voices spoke a short sermon. With real speakers, Kiswahili still has more mistakes than English, as [What we measured](#what-we-measured) shows.
+This is a working program, not a design. The pictures of steps 1 to 6 are real screens from version 0.14.0, and those of step 7 are from 0.15.0. For the first ones, computer voices spoke a short sermon. With real speakers, Kiswahili still has more mistakes than English, as [What we measured](#what-we-measured) shows.
 
 ### Steps 1 and 2. Speak and listen
 
@@ -56,6 +59,20 @@ After the service, SautiNexa suggests topics and key points from the transcript.
 
 ![The sermon record page](docs/images/step-5-record.png)
 
+### Step 7. Turn the sermon into a lesson
+
+Press **Lesson and quiz**, then **Make a lesson**. SautiNexa copies the title, key points and approved verses. The teacher adds objectives, activities and questions to talk about, presses **Suggest questions**, and approves everything. Learners see nothing before that.
+
+![A lesson draft on the left. On the right, quiz questions with the right answer marked](docs/images/step-7-lesson.png)
+
+Each learner does the quiz before the lesson, and again after it, on the same laptop. They write a nickname, never a full name, and can change between Kiswahili and English at any moment.
+
+<img src="docs/images/step-8-quiz.png" width="560" alt="A quiz question in Kiswahili: which word is missing from John 3:16">
+
+The teacher then sees what changed, for each learner and each question. *The two learners in this picture are made up, and a script pressed their answers. No real class has used it yet.*
+
+![Learning results: right answers before and after the lesson](docs/images/step-9-results.png)
+
 ### Try it yourself in one minute
 
 You need no microphone and no projector. Start SautiNexa, type `Warumi 8:28` in the box under **Detected scripture**, then press **Add**, **Approve** and **Project**. The small picture in the **Projector** panel shows what the church would see.
@@ -69,7 +86,8 @@ You need no microphone and no projector. Start SautiNexa, type `Warumi 8:28` in 
 | Pitch deck | [link] |
 | Install and use it | [docs/user-guide.md](docs/user-guide.md) |
 
-- [How the agents work together](#how-the-agents-work-together)
+- [How the parts work together](#how-the-parts-work-together)
+- [How the quiz is made](#how-the-quiz-is-made)
 - [Architecture](#architecture)
 - [What we measured](#what-we-measured)
 - [Safety and privacy](#safety-and-privacy)
@@ -78,13 +96,13 @@ You need no microphone and no projector. Start SautiNexa, type `Warumi 8:28` in 
 - [Limits and next steps](#limits-and-next-steps)
 - [Credits and licences](#credits-and-licences)
 
-## How the agents work together
+## How the parts work together
 
-We designed SautiNexa as a team of eight agents. Each one has a single job, and hands its result to the next.
+SautiNexa has nine parts. Each one has a single job, and hands its result to the next.
 
-**These are parts of one program, not eight chatbots.** They use small speech models, fixed rules and arithmetic. SautiNexa has no large language model and no agent framework. We chose this so that it works offline, gives the same answer every time, and cannot invent a verse.
+**These are ordinary parts of one program, not AI agents or chatbots.** They use small speech models, fixed rules and arithmetic. SautiNexa has no large language model and no agent framework. We chose this so that it works offline and cannot invent a verse.
 
-| Agent | Its job | It hands over | Uses AI? | Code in `backend/app/` |
+| Part | Its job | It hands over | Uses AI? | Code in `backend/app/` |
 | --- | --- | --- | --- | --- |
 | **Audio** | Finds speech and cuts it at pauses | Pieces of speech | Small speech detector | `speech/engine.py` |
 | **Language** | Decides whether words are Kiswahili or English | A language and a confidence for each line | No, letter patterns | `speech/language.py` |
@@ -94,16 +112,32 @@ We designed SautiNexa as a team of eight agents. Each one has a single job, and 
 | **Presentation** | Makes slides, and controls the screen | Slides | No | `presentation/` |
 | **Sermon record** | Suggests topics and picks key sentences | A record, and Word and PDF files | No, word counts | `sermons/` |
 | **Feedback** | Keeps corrections, and counts mistakes | Accuracy results | No | `pilot/` |
+| **Learning** | Makes a lesson and quiz questions, and counts the answers | A quiz, and results before and after | No, fixed rules | `learning/` |
 
 ### How they coordinate
 
-![Audio, Transcription, Language, Scripture and Verification pass work to a person, who approves it for Presentation and the Sermon record. Feedback works beside them](docs/images/agents.png)
+![Audio, Transcription, Language, Scripture and Verification pass work to a person, who approves it for Presentation and the Sermon record. Feedback works beside them](docs/images/parts.png)
+
+Learning is not in the picture. It starts after the service, from the sermon record, and cannot change the slide.
 
 - **One coordinator for live listening.** `speech/listening.py` passes each piece of speech along in order. There is no separate AI that manages the others.
 - **Nothing is dropped when the laptop is slow.** Sound waits in a queue, and the dashboard says that it is behind.
-- **The agents admit doubt.** An unclear passage is marked, and other possible passages are offered beside it.
+- **The parts admit doubt.** An unclear passage is marked, and other possible passages are offered beside it.
 - **The two sides are separate.** The code that listens has no way to change the slide. An automatic test checks this.
 - **Feedback never changes the models.** A correction is saved beside the first words. No church data is used for training.
+
+## How the quiz is made
+
+| Question | How it is made |
+| --- | --- |
+| **Which word is missing?** | One word is taken out of an approved verse. The wrong answers come from a fixed list of plain words |
+| **Where is this verse?** | The verse is shown, with its own reference and three others from the same book |
+| **True or false** | The verse is shown with its own reference, or with another real one |
+| **The teacher's own** | Written by the teacher, in one language |
+
+- **No text is generated.** The first three use verses from the stored Bibles, in both languages. SautiNexa checks each verse and its answer again when the teacher approves.
+- **The first quiz shows no answers**, because they would spoil the second one.
+- **It measures memory of the same questions.** That is not proof of deep understanding, so the teacher adds questions about meaning.
 
 ## Architecture
 
@@ -146,7 +180,7 @@ All of these are people or computer voices reading aloud, not preaching. **Sauti
 | Kiswahili, 102 recordings of other speakers | 0.13.0 | About 18 wrong words in 100. The same recordings gave about 28 before |
 | Bible passages in 58 Kiswahili sentences, computer voice | 0.13.0 | 38 found, 4 wrong suggestions |
 | Time until words appeared, English, the founder's laptop | 0.11.0 | About 5 seconds |
-| Automatic tests, on Linux | 0.14.0 | 500 backend and 61 dashboard tests passed. 2 were skipped |
+| Automatic tests, on Linux | 0.15.0 | 554 backend and 66 dashboard tests passed. 2 were skipped |
 
 The founder's earlier Kiswahili readings had 30 and 24 wrong words on 0.11.0, and 23 on 0.12.0. English is ahead, and Kiswahili is still improving. A church can repeat these tests with its own voices, on the **Check accuracy** page.
 
@@ -156,6 +190,7 @@ The founder's earlier Kiswahili readings had 30 and 24 wrong words on 0.11.0, an
 - **Bible text is never generated.** It comes only from the stored Bibles.
 - **Key points are copied, not written.** They are sentences from the transcript, so they never say what the preacher didn't say.
 - **Sound is never saved.** Only the words are kept, on the church's own computer.
+- **Learners are known by nicknames only.** Their results stay on the laptop and in its backups, are never synced, and can be deleted. Before children use it, ask a parent or guardian.
 - **Accounts and roles** for owners, administrators and operators. The phone connection is encrypted.
 - **Backups are made every day**, but they are not encrypted, so keep the files safe.
 
@@ -175,7 +210,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 | Folder | What it holds |
 | --- | --- |
-| `backend/app/` | The agents and the rest of the backend |
+| `backend/app/` | The parts above and the rest of the backend |
 | `backend/tests/` | Backend tests |
 | `frontend/src/` | The dashboard and its tests |
 | `installer/` | Makes the Windows installer |
@@ -200,15 +235,17 @@ Claude helped to build SautiNexa. It is not inside it, and SautiNexa does not us
 
 - Kiswahili still has too many mistakes to sell the product.
 - It has not been tried in a real service, with a church mixer, or with a real projector.
-- Version 0.14.0 has passed its automatic tests on Linux. [Remove this line when it works on your laptop.]
+- No class has used the lessons and quiz. Learners take turns on one laptop, and each service has one lesson.
+- Version 0.15.0 has passed its automatic tests on Linux. [Remove this line when it works on your laptop.]
 - The installer is not signed, so Windows shows a warning.
 - The licence keys and M-Pesa payment for paid plans are not built yet.
 
 **Next steps**
 
 1. Make Kiswahili more accurate, and measure it with more Kenyan voices.
-2. Use it in one church, then in five pilot churches.
-3. Add licence keys and M-Pesa, and start at a proposed KES 1,500 a month.
+2. Use it in one church and one class, then in five pilot churches.
+3. Let learners answer on their own phones, over the same Wi-Fi.
+4. Add licence keys and M-Pesa, and start at a proposed KES 1,500 a month.
 
 ## Credits and licences
 

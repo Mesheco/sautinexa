@@ -26,6 +26,7 @@ class Rule:
 
 CHURCH = "/api/churches/{church_id}"
 SERVICE = f"{CHURCH}/services/{{service_id}}"
+LESSON = f"{SERVICE}/lesson"
 SCREEN = f"{CHURCH}/screen"
 CLOUD = f"{CHURCH}/cloud"
 
@@ -75,6 +76,20 @@ RULES: dict[str, Rule] = {
     f"GET {SERVICE}/record/suggestions": Rule("operator"),
     f"GET {SERVICE}/record/file.{{kind}}": Rule("operator"),
     f"GET {CHURCH}/sermons": Rule("operator"),
+    f"GET {LESSON}": Rule("operator"),
+    f"POST {LESSON}": Rule("operator"),
+    f"PATCH {LESSON}": Rule("operator"),
+    f"DELETE {LESSON}": Rule("operator"),
+    f"PUT {LESSON}/approval": Rule("operator"),
+    f"DELETE {LESSON}/approval": Rule("operator"),
+    f"PUT {LESSON}/questions": Rule("operator"),
+    f"POST {LESSON}/questions": Rule("operator"),
+    f"DELETE {LESSON}/questions/{{question_id}}": Rule("operator"),
+    f"GET {LESSON}/quiz": Rule("operator"),
+    f"PUT {LESSON}/quiz/{{stage}}": Rule("operator"),
+    f"GET {LESSON}/learners": Rule("operator"),
+    f"DELETE {LESSON}/learners": Rule("operator"),
+    f"DELETE {LESSON}/learners/{{learner_id}}": Rule("operator"),
     f"GET {CLOUD}": Rule("operator"),
     "GET /api/network": Rule("operator"),
     f"GET {CHURCH}/phones": Rule("operator"),

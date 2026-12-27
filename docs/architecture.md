@@ -100,6 +100,20 @@ touches the database. Both run on your own computer, so nothing needs the intern
 | The connection code is in its own file | It never gets into a backup, which is not encrypted. |
 | Approving sends back what was on the screen | If a passage changed while the operator was reading, it is not approved. |
 
+## Lessons and quizzes (0.15.0)
+
+- **Fixed rules, no language model.** A model would be a large download, slow on ordinary laptops, and
+  could write something untrue about a verse. `app/learning/questions.py` only copies stored verses,
+  takes a word out, or offers other references. `matches_the_bible` checks this again at approval.
+- **A lesson is a copy.** What a teacher approved cannot change because the sermon record changed.
+- **Changing an approved lesson needs its results to be deleted**, or before and after would be about
+  different questions.
+- **Not synced.** Results say how a person did, so they stay on one computer and in its backups.
+- **No learner accounts.** Learners take turns on the operator's screen. Their own phones would need a
+  narrow learner role, so that comes later.
+- **A missing word is a small change to a verse.** The quiz names the Bible, and shows the whole verse
+  after the second quiz. We read the licences as allowing this, so ask a lawyer before you sell it.
+
 ## Tables
 
 Phase 1 added `churches`, and `services`, where each service belongs to one church. Phase 2 added

@@ -273,6 +273,76 @@ export interface Sermon {
   more: number;
 }
 
+/** What a question says in one language. */
+export interface QuestionText {
+  question: string;
+  /** A Bible verse, or empty in a teacher's own question. */
+  quote: string;
+  options: string[];
+}
+
+export interface Question {
+  id: string;
+  kind: "gap" | "reference" | "true_false" | "written";
+  /** The place of the right option in the list. */
+  answer: number;
+  texts: Partial<
+    Record<Language, QuestionText & { explanation: string; reference: string; bible: string }>
+  >;
+}
+
+export interface LessonDraft {
+  title: string;
+  objectives: string[];
+  points: string[];
+  activities: string[];
+  discussion: string[];
+}
+
+export interface Lesson extends Omit<LessonDraft, "points"> {
+  points: { text: string; word_for_word: boolean }[];
+  passages: {
+    labels: Partial<Record<Language, string>>;
+    texts: Partial<Record<Language, string>>;
+  }[];
+  questions: Question[];
+  /** Null until a teacher approves. Learners see nothing before that. */
+  approved_at: string | null;
+  approved_by: string;
+  learners: number;
+  licences: string[];
+}
+
+export interface OwnQuestion {
+  language: Language;
+  question: string;
+  options: string[];
+  answer: number;
+  explanation: string;
+}
+
+export type Stage = "before" | "after";
+
+export interface Quiz {
+  title: string;
+  questions: { id: string; texts: Partial<Record<Language, QuestionText>> }[];
+}
+
+export interface QuizResult {
+  /** Null before the lesson, because the answers would spoil the second quiz. */
+  right: number | null;
+  total: number;
+  questions: Question[];
+}
+
+export interface Learners {
+  total: number;
+  learners: { id: string; nickname: string; before: number | null; after: number | null }[];
+  /** How many learners did both quizzes. Only they are counted in `questions`. */
+  both: number;
+  questions: { id: string; before: number; after: number }[];
+}
+
 /** A copy of all records, in one file. */
 export interface Backup {
   name: string;
@@ -548,6 +618,54 @@ export const recordFileAddress = (service: Service, kind: "docx" | "pdf", transc
   `/api${servicePath(service)}/record/file.${kind}?transcript=${transcript}`;
 
 /** Every sermon of the church, or only those with these words. */
+const lessonPath = (service: Service) => `${servicePath(service)}/lesson`;
+
+export const getLesson = (service: Service) => request<Lesson | null>(lessonPath(service));
+
+export const makeLesson = (service: Service) =>
+  request<Lesson>(lessonPath(service), undefined, "POST");
+
+export const deleteLesson = (service: Service) =>
+  request<void>(lessonPath(service), undefined, "DELETE");
+
+export const changeLesson = (service: Service, part: Partial<LessonDraft>) =>
+  request<Lesson>(lessonPath(service), part, "PATCH");
+
+/** Replaces the questions that SautiNexa made. The teacher's own stay. */
+export const suggestQuestions = (service: Service) =>
+  request<Lesson>(`${lessonPath(service)}/questions`, undefined, "PUT");
+
+export const addQuestion = (service: Service, question: OwnQuestion) =>
+  request<Lesson>(`${lessonPath(service)}/questions`, question);
+
+export const removeQuestion = (service: Service, question: Question) =>
+  request<Lesson>(`${lessonPath(service)}/questions/${question.id}`, undefined, "DELETE");
+
+export const approveLesson = (service: Service, approved: boolean) =>
+  request<Lesson>(`${lessonPath(service)}/approval`, undefined, approved ? "PUT" : "DELETE");
+
+export const getQuiz = (service: Service) => request<Quiz>(`${lessonPath(service)}/quiz`);
+
+export const finishQuiz = (
+  service: Service,
+  stage: Stage,
+  nickname: string,
+  language: Language,
+  answers: Record<string, number>,
+) =>
+  request<QuizResult>(
+    `${lessonPath(service)}/quiz/${stage}`,
+    { nickname, language, answers },
+    "PUT",
+  );
+
+export const getLearners = (service: Service) =>
+  request<Learners>(`${lessonPath(service)}/learners`);
+
+/** Deletes one learner's results, or everybody's. */
+export const deleteLearners = (service: Service, id?: string) =>
+  request<void>(`${lessonPath(service)}/learners${id ? `/${id}` : ""}`, undefined, "DELETE");
+
 export const findSermons = (churchId: string, words: string) =>
   request<Sermon[]>(`/churches/${churchId}/sermons?words=${encodeURIComponent(words)}`);
 
