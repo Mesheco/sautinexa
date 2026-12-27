@@ -46,6 +46,9 @@ touches the database. Both run on your own computer, so nothing needs the intern
 | Parakeet for English, Omnilingual for Kiswahili | Parakeet replaced Whisper in 0.7.0, because it made far fewer mistakes in our tests and does not invent sentences. See `phase-6-report.md`. Whisper was also poor at Kiswahili. |
 | The language is found from spelling | The Kiswahili model writes down the sounds of both languages, with the time of each letter. A small table of letter patterns shows which language each word looks like, and where it changes. No extra AI model is needed. |
 | English parts are then written by Parakeet | It writes better English, with capital letters and punctuation. If it misses many words, the other model's text is kept. |
+| Kiswahili letters are turned into words with a list of 136,000 words | The Kiswahili model writes sounds, not words. The list is counted from Kiswahili text, so nothing is learned from church data and it works offline. See `speech/spelling.py`. |
+| Marks and capitals never change a word | A small model proposes the marks, and full stops need a second check. The record must show what was said, so grammar is not corrected. See `speech/writing.py`. |
+| Without ONNX Runtime, Kiswahili falls back to the old way | A computer where that library does not load can still listen, with more mistakes. |
 | Each line has its own language and confidence | One service can use both languages. |
 | Speech recognition has its own thread | If the computer falls behind, sound waits in a queue. It is not dropped. |
 | Sound is never saved | It is private and large. Only the words are kept. |
@@ -136,6 +139,8 @@ added, 22 or 23 December 2026, except that Python 3.11 gets an older NumPy.
 | pydantic-settings | Reads settings from `.env` | MIT |
 | websockets | Carries live audio and text | BSD-3-Clause |
 | sherpa-onnx | Runs the speech models | Apache-2.0 |
+| ONNX Runtime, with FlatBuffers, Protocol Buffers and packaging | Runs the Kiswahili model so that all its letters can be seen, and the punctuation model | MIT, Apache-2.0, BSD-3-Clause, Apache-2.0 or BSD-2-Clause |
+| msvc-runtime, on Windows only | Microsoft files that ONNX Runtime needs | Microsoft lets you give them out with a program if you have a licence for Visual Studio. The Community edition is free for small companies |
 | NumPy | Handles sound as numbers | BSD-3-Clause and others |
 | python-docx, with lxml | Writes Word files | MIT, BSD-3-Clause |
 | ReportLab, with Pillow and charset-normalizer | Writes PDF files | BSD, MIT-CMU, MIT |
@@ -158,6 +163,13 @@ Speech models, downloaded by setup or at the first start from the sherpa-onnx pr
 | Parakeet TDT 0.6B v2 (NVIDIA), converted by the sherpa-onnx project | English | CC BY 4.0. Commercial use is allowed, but the product must credit NVIDIA |
 | Omnilingual ASR 300M (Meta) | Kiswahili | Apache-2.0 |
 | Silero VAD | Finds speech | MIT |
+
+Comes with SautiNexa, in `backend/app/speech`:
+
+| File | Made from | Licence |
+| --- | --- | --- |
+| `punctuation/` | punct_cap_seg_47_language by 1-800-BAD-CODE, made smaller by `tools/shrink_punctuation.py` | Apache-2.0. We must say that we changed it |
+| `kiswahili_words.npz`, `kiswahili_writing.npz` | Counts of words in the Kiswahili Wikipedia (1 November 2023) and the Neno Bible, by `tools/build_words.py` and `tools/build_punctuation.py`. No sentences are in them | Both texts are CC BY-SA 4.0. Credit them, and share these two files under the same licence. Ask a lawyer before selling if this matters to you |
 
 `letter_patterns.json` was made from the training transcripts of FLEURS (Google, CC BY 4.0), plus a
 short list of church words. That licence allows commercial use, but the product must credit FLEURS.

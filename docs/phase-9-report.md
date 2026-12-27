@@ -1,6 +1,6 @@
 # Phase 9 report, part 1: installer and pilot
 
-23 December 2026, version 0.11.1
+23 December 2026, version 0.11.1. Updated 27 December 2026 for 0.13.0
 
 ## What is new
 
@@ -46,6 +46,37 @@ translates nothing. Checked on 26 December 2026, on Linux:
 
 Not checked: Windows, a real projector, or reading it from the back of a church. The letters are a quarter smaller
 than with one language. Church computers that share a church online all need 0.12.0.
+
+## Better Kiswahili (0.13.0)
+
+A Kenyan reader had 24 of 87 Kiswahili words wrong on 0.11.0 and 23 on 0.12.0, mostly near misses such as
+"kikua" for "ikikua". SautiNexa now looks at every letter that the speech model thought of, and prefers real
+Kiswahili words. It also writes capitals, full stops, commas and question marks in Kiswahili.
+
+| Check, words wrong in every 100 | Before | After |
+| --- | --- | --- |
+| 102 recordings from KeyStats (Kiswahili speakers), in the finished program | 28.3 | 18.1 |
+| 80 recordings from FLEURS (Kiswahili speakers), in a trial with the same method | 18.4 | 12.3 |
+| 40 of the KeyStats recordings with much echo and noise added, trial | 58.8 | 48.0 |
+| Our Kiswahili text by a computer voice, 87 words | 28 of 87 | 21 of 87 |
+
+Sentences that are also in the text behind the word list were left out of the first row. The settings were
+chosen on 60 other recordings. These are people reading aloud, not preaching.
+
+| Check | Before | After |
+| --- | --- | --- |
+| Passages in 58 sentences by a computer voice, one from each book where possible | 29 found, 12 wrong suggestions | 38 found, 4 wrong suggestions |
+| Full stops inside a text (82 FLEURS texts, without sound) | None written | 68% of those written are right, 56% are found |
+| Commas, the same texts | None written | 67% right, 40% found |
+| Capitals for names, the same texts | None written | 94% right, 42% found |
+
+- The 4 that are still wrong, like every passage, wait for a person to approve them.
+- A stronger model trained on Kenyan speech (mutaician/east-africa-omniasr-300m, Apache 2.0) was tried. With the
+  word list it was 18.2 instead of 18.4 on clear speech, and 41 instead of 48 with much echo and noise. It is a new 365 MB
+  download, so we wait for results from a real church before changing.
+- Grammar is not corrected, because the record must show what was said.
+- **Not tried:** the new parts could not run in Wine (the same processor error as before), only load. If they do not
+  load on a computer, Kiswahili works as in 0.12.0.
 
 ## Test results
 

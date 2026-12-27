@@ -248,3 +248,18 @@ def test_a_chapter_that_was_not_understood_never_means_the_one_before(line):
 
 def test_this_chapter_still_means_the_one_before():
     assert labels("katika sura hii mstari wa tatu", Place(40, 5)) == ["Matthew 5:3"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "tusome kutoka hiyo na sura ya kwanza mstari wa nne",
+        "tusome kutoka petu wa kwanza sura ya pili mstari wa nane",
+    ],
+)
+def test_from_an_unknown_book_is_not_exodus(line):
+    assert not [label for label in labels(line) if label.startswith("Exodus")]
+
+
+def test_exodus_is_still_found():
+    assert labels("tusome kutoka sura ya ishirini mstari wa tatu") == ["Exodus 20:3"]

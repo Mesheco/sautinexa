@@ -18,3 +18,6 @@ cryptography==51.0.1
 segno==1.6.6
 # Measures how much of the computer SautiNexa uses.
 psutil==7.2.2
+# Chooses real Kiswahili words, and writes Kiswahili punctuation. On Windows it needs the second one.
+onnxruntime==1.32.0
+msvc-runtime==14.51.36231; sys_platform == "win32"

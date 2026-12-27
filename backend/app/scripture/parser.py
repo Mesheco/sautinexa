@@ -541,6 +541,12 @@ def after_a_name(
         elif parts.chapter is None and before.first is None:  # "chapter 3 of John, verse 16"
             parts.chapter, parts.labelled = before.chapter, True
 
+    after = reader.word(name.end)
+    if reader.word(name.start) == "kutoka" and not before and after[:1].isalpha():
+        # "Tusome kutoka Petro sura ya pili": from a book, whose name was perhaps not understood.
+        if after not in CHAPTER_WORDS | VERSE_WORDS and not read_number(reader.words, name.end):
+            return None, place, name.end
+
     cue = reader.has_cue(name.start) or before is not None
     following = reader.word(end)
     last_word = not following or not following[0].isalnum()

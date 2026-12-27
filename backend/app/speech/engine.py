@@ -1,11 +1,12 @@
 """Finds speech in the audio and turns it into text, using models on this computer."""
 
 import itertools
+import logging
 import os
 import re
 import threading
 import wave
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,10 @@ import numpy as np
 from app.config import HOW_TO_REPAIR, Settings
 from app.speech.language import Language, Listen, Word, evidence, find_languages
 from app.speech.models import ENGLISH_MODEL, KISWAHILI_MODEL, VOICE_DETECTOR
+from app.speech.spelling import Moment, WordList, likely_letters, spell
+from app.speech.writing import Writer
+
+logger = logging.getLogger(__name__)
 
 SAMPLE_RATE = 16_000
 # Both models often miss words, or write nothing, when a sound starts or ends in the middle of
@@ -30,6 +35,7 @@ LOUDEST = 0.95  # louder than this would be cut off and distorted
 
 # Clear Kiswahili, played to the model before sound that it wrote badly. See _hear_letters.
 EXAMPLE = Path(__file__).with_name("kiswahili_example.wav")
+MOMENT = 0.02  # seconds. The Kiswahili model gives its letters 50 times a second
 SLOWEST_LETTERS = 4  # letters a second. Normal speech has 6 to 15
 
 
@@ -67,6 +73,16 @@ class Heard:
     lines: tuple[Line, ...] = ()
     # True when there was speech, but the text for it could not be trusted and was removed.
     left_out: bool = False
+
+
+@dataclass(frozen=True)
+class Letters:
+    """What the Kiswahili model wrote, sound by sound."""
+
+    text: str
+    words: list[Word]
+    # The other letters it thought of, for app/speech/spelling.py. Empty when they are not known.
+    moments: list[Moment] = field(default_factory=list)
 
 
 def one_line(text: str, language: Language) -> Heard:
@@ -251,6 +267,42 @@ class Splitter:
         return [Utterance(start, samples.copy())]
 
 
+class KiswahiliModel:
+    """Runs the Kiswahili model without sherpa-onnx, which only gives the best letter each time."""
+
+    NOTHING = (0, 1, 2, 3)  # the tokens that are not letters
+
+    def __init__(self, folder: Path, threads: int) -> None:
+        import onnxruntime  # loaded only when needed, like the speech library
+
+        options = onnxruntime.SessionOptions()
+        options.intra_op_num_threads = threads
+        self._session = onnxruntime.InferenceSession(
+            str(folder / "model.int8.onnx"), options, providers=["CPUExecutionProvider"]
+        )
+        lines = (folder / "tokens.txt").read_text(encoding="utf-8").split("\n")
+        self.letters = [line.rpartition(" ")[0] or " " for line in lines if line]
+        self.words = WordList()
+        self.writer = Writer()
+
+    def hear(self, samples: np.ndarray) -> list[Moment]:
+        spread = np.sqrt(samples.var() + 1e-5)
+        sound = ((samples - samples.mean()) / spread).astype(np.float32)
+        [scores] = self._session.run(None, {self._session.get_inputs()[0].name: sound[None]})
+        return likely_letters(scores[0], self.NOTHING)
+
+    def best_letters(self, moments: list[Moment]) -> tuple[list[str], list[float]]:
+        """The most likely letter of each moment, with its time in seconds."""
+        letters, times, last = [], [], self.NOTHING[0]
+        for number, moment in enumerate(moments):
+            letter = max(moment, key=lambda one: one[1])[0]
+            if letter not in (last, *self.NOTHING):
+                letters.append(self.letters[letter])
+                times.append(number * MOMENT)
+            last = letter
+        return letters, times
+
+
 class SpeechEngine:
     """Loads each model the first time it is needed, then keeps it in memory."""
 
@@ -303,6 +355,11 @@ class SpeechEngine:
         # Leave half of the processor for the dashboard and the projector.
         threads = max(1, min(4, (os.cpu_count() or 2) // 2))
         if language == "sw":
+            try:
+                return KiswahiliModel(folder, threads)
+            except Exception:
+                # Kiswahili still works without the word list, with more mistakes.
+                logger.exception("Kiswahili words cannot be checked on this computer")
             return recogniser.from_omnilingual_asr_ctc(
                 model=str(folder / "model.int8.onnx"),
                 tokens=str(folder / "tokens.txt"),
@@ -327,39 +384,49 @@ class SpeechEngine:
         if listen == "auto":
             return self._transcribe_either(samples, previous)
         if listen == "sw":
-            text = self._hear_letters(samples)[0]
-            return one_line(text, "sw") if readable(text) else Heard(left_out=bool(text))
+            heard = self._hear_letters(samples)
+            if not readable(heard.text):
+                return Heard(left_out=bool(heard.text))
+            return one_line(self._real_words(heard.moments, heard.text), "sw")
 
         # Given Kiswahili, the English model writes nothing, or nonsense that is spelled like it.
         text = self._hear_english(samples)
         if text and not sounds_kiswahili(text):
             return one_line(text, "en")
         self.load("sw")
-        if sounds_kiswahili(self._hear_letters(samples)[0]):
+        if sounds_kiswahili(self._hear_letters(samples).text):
             return Heard(left_out=True)
         return one_line(text, "en")
 
     def _transcribe_either(self, samples: np.ndarray, previous: Language | None) -> Heard:
         """The Kiswahili model listens to everything, and the English model writes its parts."""
-        heard, words = self._hear_letters(samples)
-        if not readable(heard):
-            return Heard(left_out=bool(heard))
-        spans = find_languages(words, previous)
+        heard = self._hear_letters(samples)
+        if not readable(heard.text):
+            return Heard(left_out=bool(heard.text))
+        spans = find_languages(heard.words, previous)
         # Cut halfway between the last word in one language and the first in the next.
         cuts = [
             int((before.words[-1].end + after.words[0].start) / 2 * SAMPLE_RATE)
             for before, after in itertools.pairwise(spans)
         ]
+
+        def moment(sample: int) -> int | None:
+            # The last letters can come a little after the end of the sound.
+            return None if sample == len(samples) else round(sample / SAMPLE_RATE / MOMENT)
+
         lines = []
         for span, start, end in zip(spans, [0, *cuts], [*cuts, len(samples)], strict=True):
             if start == end:
                 continue  # words that the model placed after the end of the sound
             text = span.text
             if span.language == "en":
+                text = f"{text[0].upper()}{text[1:]}."  # this model writes small letters only
                 english = self._hear_english(samples[start:end])
                 # It writes better English, but sometimes misses words in unclear sound.
                 if len(plain(english).split()) >= len(span.words) / 2:
                     text = english
+            elif span.language == "sw":
+                text = self._real_words(heard.moments[moment(start) : moment(end)], text)
             if readable(text):
                 lines.append(Line(text, span.language, start, end, span.confidence))
         return Heard(tuple(lines), left_out=not lines)
@@ -368,7 +435,15 @@ class SpeechEngine:
         text = clean(self._decode(louder(samples), "en").text)
         return text if plain(text) else ""
 
-    def _hear_letters(self, samples: np.ndarray) -> tuple[str, list[Word]]:
+    def _real_words(self, moments: list[Moment], heard: str) -> str:
+        """What was heard, with real Kiswahili words where possible, and with punctuation."""
+        if not moments:
+            return heard  # the words cannot be checked on this computer
+        model = self._recognisers["sw"]
+        text = spell(moments, model.letters, model.words)
+        return model.writer.write(text if readable(text) else heard)
+
+    def _hear_letters(self, samples: np.ndarray) -> Letters:
         """What the Kiswahili model hears. It spells English too, though less well.
 
         In a noisy or echoing room, this model sometimes takes the speech for a language with
@@ -377,29 +452,36 @@ class SpeechEngine:
         """
         seconds = len(samples) / SAMPLE_RATE
         first = self._listen_for_letters(samples)
-        if not suspicious(first[0], seconds):
+        if not suspicious(first.text, seconds):
             return first
         loudness = np.sqrt(np.mean(samples**2) / np.mean(self._example**2))
         example = np.concatenate([self._example * loudness, QUIET])
         second = self._listen_for_letters(np.concatenate([example, samples]), skip=len(example))
 
-        def letters_in_words(heard: tuple[str, list[Word]]) -> int:
-            return sum(len(word) for word in plain(heard[0]).split() if not without_vowels(word))
+        def letters_in_words(heard: Letters) -> int:
+            return sum(len(word) for word in plain(heard.text).split() if not without_vowels(word))
 
         return max(first, second, key=letters_in_words)
 
-    def _listen_for_letters(self, samples: np.ndarray, skip: int = 0) -> tuple[str, list[Word]]:
+    def _listen_for_letters(self, samples: np.ndarray, skip: int = 0) -> Letters:
         """Leaves out what was said in the first samples, as many as skip."""
-        result = self._decode(samples, "sw")
+        model, moments = self._recognisers["sw"], []
+        if isinstance(model, KiswahiliModel):
+            moments = model.hear(np.concatenate([QUIET, samples, QUIET]))
+            letters, times = model.best_letters(moments)
+            moments = moments[round((len(QUIET) + skip) / SAMPLE_RATE / MOMENT) :]
+        else:
+            result = self._decode(samples, "sw")
+            letters, times = result.tokens, result.timestamps
         before, last = (len(QUIET) + skip) / SAMPLE_RATE, (len(samples) - skip) / SAMPLE_RATE
-        times = [time - before for time in result.timestamps]
+        times = [time - before for time in times]
         words = [
             Word(word.text, min(max(word.start, 0.0), last), min(max(word.end, 0.0), last))
-            for word in to_words(result.tokens, times)
+            for word in to_words(letters, times)
             if not skip or word.start >= -len(QUIET) / SAMPLE_RATE / 2
         ]
         text = clean(" ".join(word.text for word in words))
-        return (text if plain(text) else ""), words
+        return Letters(text if plain(text) else "", words, moments)
 
     def _decode(self, samples: np.ndarray, language: Language) -> Any:
         recogniser = self._recognisers[language]

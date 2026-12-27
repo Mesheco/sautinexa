@@ -72,10 +72,19 @@ def add_libraries() -> Path:
     windows += ["--only-binary=:all:"]
     pip = [sys.executable, "-m", "pip", "--disable-pip-version-check", "-q"]
     requirements = ROOT / "backend/requirements.txt"
-    run(*pip, "download", *windows, "-d", wheels, "-r", requirements, "tzdata", "colorama")
+    run(*pip, "download", *windows, "-d", wheels, "-r", requirements, "tzdata", "colorama",
+        "msvc-runtime==14.51.36231")  # fmt: skip
     run(*pip, "install", *windows, "--no-deps", "--no-compile", "--target", packages,
         *sorted(wheels.glob("*.whl")))  # fmt: skip
     shutil.rmtree(packages / "bin", ignore_errors=True)
+    # Microsoft's files must be beside python.exe, where Windows looks for them. The older ones that
+    # came with Python are replaced, so that all are from the same version.
+    for file in (packages / "Scripts").glob("*.dll"):
+        if file.name.startswith(("msvcp140", "vcruntime140")):
+            shutil.move(file, STAGE / "python" / file.name)
+    shutil.rmtree(packages / "Scripts")
+    for file in packages.glob("*.dll"):
+        file.unlink()  # the same files again
     return packages
 
 

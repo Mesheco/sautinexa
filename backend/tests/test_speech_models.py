@@ -10,7 +10,7 @@ import pytest
 
 from app.config import Settings
 from app.speech import models
-from app.speech.engine import EXAMPLE, QUIET, SAMPLE_RATE, SpeechEngine, read_wav
+from app.speech.engine import EXAMPLE, QUIET, SAMPLE_RATE, Letters, SpeechEngine, read_wav
 from app.speech.models import DownloadError, SpeechModel
 
 settings = Settings()
@@ -229,14 +229,14 @@ def test_kiswahili_is_heard_again_after_an_example(engine):
     engine.load("sw")
     example = read_wav(EXAMPLE)
     hint = np.concatenate([example, QUIET])
-    text, words = engine._listen_for_letters(np.concatenate([hint, example]), skip=len(hint))
-    assert text.count("kama hayo") == 1  # heard once, because the example itself is not written
-    assert words[0].start < 1
+    heard = engine._listen_for_letters(np.concatenate([hint, example]), skip=len(hint))
+    assert heard.text.count("kama hayo") == 1  # once, as the example is not written
+    assert heard.words[0].start < 1
 
 
 @real_models
 def test_broken_letters_make_the_model_listen_again(engine, monkeypatch):
-    answers = iter([("v wdm w", []), ("wanadamu wote", [])])
+    answers = iter([Letters("v wdm w", []), Letters("wanadamu wote", [])])
     monkeypatch.setattr(engine, "_listen_for_letters", lambda samples, skip=0: next(answers))
     [line] = engine.transcribe(np.ones(SAMPLE_RATE, dtype=np.float32), "sw").lines
     assert line.text == "wanadamu wote"
@@ -244,7 +244,7 @@ def test_broken_letters_make_the_model_listen_again(engine, monkeypatch):
 
 @real_models
 def test_nothing_is_written_when_both_tries_are_broken(engine, monkeypatch):
-    answers = iter([("v wdm w", []), ("k n", [])])
+    answers = iter([Letters("v wdm w", []), Letters("k n", [])])
     monkeypatch.setattr(engine, "_listen_for_letters", lambda samples, skip=0: next(answers))
     heard = engine.transcribe(np.ones(SAMPLE_RATE, dtype=np.float32), "sw")
     assert heard.lines == () and heard.left_out
@@ -255,4 +255,4 @@ def test_the_longest_utterance_fits_with_the_example(engine, recording):
     engine.load("sw")
     longest = np.tile(recording, 6)[: 29 * SAMPLE_RATE]
     hint = np.concatenate([read_wav(EXAMPLE), QUIET])
-    assert engine._listen_for_letters(np.concatenate([hint, longest]), skip=len(hint))[0]
+    assert engine._listen_for_letters(np.concatenate([hint, longest]), skip=len(hint)).text
