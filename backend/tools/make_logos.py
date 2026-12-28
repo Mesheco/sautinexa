@@ -93,7 +93,6 @@ def main() -> None:
     symbol(official).save(BRANDING / "sautinexa-symbol.png")
     symbol(on_dark).save(BRANDING / "sautinexa-symbol-on-dark.png")
     save_small(trim(official), "logo", 1080)
-    save_small(trim(on_dark), "logo-on-dark", 1080)
     save_small(name_only(on_dark), "name-on-dark", 480)
 
     icon = tile(symbol(official))
