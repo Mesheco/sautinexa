@@ -34,7 +34,7 @@ In the pages we read, we did not find one product that joins all of these. That 
 | --- | --- |
 | **Possibly ahead** | One path from live sermon to quiz. The same quiz in two languages. We publish our mistakes and measurements |
 | **About equal** | Offline speech on Windows, finding verses, approval, projector, phone remote, archive |
-| **Behind** | Sermon preparation, team roles, answers from the archive, Mac and Linux, songs, NDI, number of Bibles, real users |
+| **Behind** | Team work on sermons, roles for teams, answers from the archive, Mac and Linux, songs, NDI, number of Bibles, real users |
 | **Unknown** | Whose Kiswahili is better |
 
 ## What we have shown, and what we have not
@@ -59,4 +59,4 @@ In the pages we read, we did not find one product that joins all of these. That 
 
 *For churches that preach in Kiswahili and English and cannot rely on the internet, SautiNexa joins the live service, the church's record and teaching on one ordinary laptop.*
 
-The Pastor's Desk makes this stronger when it exists. Before any claim of better accuracy, run a fair test with recordings from several Kenyans who agreed to it.
+The Pastor's Desk, first built in 0.17.0, makes this stronger. Before any claim of better accuracy, run a fair test with recordings from several Kenyans who agreed to it.

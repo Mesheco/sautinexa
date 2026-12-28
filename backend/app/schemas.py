@@ -1,7 +1,7 @@
 """The shape of the data that the API accepts and returns."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
@@ -326,7 +326,7 @@ Username = Annotated[
 ]
 NewPassword = Annotated[str, StringConstraints(min_length=10, max_length=200)]
 TypedPassword = Annotated[str, StringConstraints(min_length=1, max_length=200)]
-Role = Literal["admin", "operator"]
+Role = Literal["admin", "pastor", "operator"]
 
 
 class SessionRead(BaseModel):
@@ -338,7 +338,7 @@ class SessionRead(BaseModel):
     name: str
     username: str | None
     owner: bool
-    churches: dict[uuid.UUID, Literal["remote", "approver", "operator", "admin"]]
+    churches: dict[uuid.UUID, Literal["remote", "approver", "operator", "pastor", "admin"]]
 
 
 class SignInRequest(BaseModel):
@@ -373,7 +373,7 @@ class PersonRead(BaseModel):
     id: uuid.UUID
     name: str
     username: str
-    role: Literal["owner", "admin", "operator"]
+    role: Literal["owner", "admin", "pastor", "operator"]
     you: bool
     can_set_password: bool
 
@@ -580,3 +580,66 @@ class LearnersRead(BaseModel):
     learners: list[LearnerRead]
     both: int  # learners who did both quizzes
     questions: list[QuestionScore]
+
+
+# The Pastor's Desk
+
+
+class SermonDraftChange(BaseModel):
+    """Only the parts that are sent are changed."""
+
+    saves: int  # which version the pastor was reading, so that two windows cannot undo each other
+    title: trimmed(160) = ""
+    preach_on: date | None = None
+    message: trimmed(1_000) = ""
+    passages: Annotated[list[PassageText], Field(max_length=20)] = []
+    points: LessonLines = []
+    body: trimmed(60_000) = ""
+    application: trimmed(20_000) = ""
+    prayer: trimmed(20_000) = ""
+    private_notes: trimmed(20_000) = ""
+
+
+class SermonDraftLine(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    preach_on: date | None
+    updated_at: datetime
+
+
+class SermonDraftRead(SermonDraftLine):
+    saves: int
+    message: str
+    passages: list[str]
+    points: list[str]
+    body: str
+    application: str
+    prayer: str
+    private_notes: str
+
+
+class StudyText(BaseModel):
+    """One passage in one Bible, word for word."""
+
+    label: str
+    translation: str
+    name: str
+    language: str
+    verses: list[VerseRead]
+
+
+class StudyPassage(BaseModel):
+    passage: str  # how it is kept, such as "John 3:16"
+    texts: list[StudyText]
+
+
+class SendPassages(BaseModel):
+    service_id: uuid.UUID
+    language: Literal["en", "sw"]
+
+
+class SentPassages(BaseModel):
+    sent: int
+    already_there: int

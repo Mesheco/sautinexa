@@ -1,4 +1,4 @@
-import { LogOut, Moon, Plus, Search, Settings, Sun } from "lucide-react";
+import { LogOut, Moon, NotebookPen, Plus, Search, Settings, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   type Campus,
@@ -331,6 +331,11 @@ function Dashboard({ health }: { health: Health | null | undefined }) {
           <button className="button-quiet" onClick={() => setFinding(true)}>
             <Search size={15} aria-hidden /> Find a sermon
           </button>
+        )}
+        {ready && church && session.sign_in_on && session.may("pastor", church.id) && !busy && (
+          <a className="button-quiet" href="/pastor">
+            <NotebookPen size={15} aria-hidden /> Pastor’s Desk
+          </a>
         )}
         {ready && !settings && mayWork && (
           <button className="button-quiet" onClick={() => setSettings(true)}>

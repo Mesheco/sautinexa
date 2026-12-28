@@ -33,7 +33,7 @@ from app.config import HOW_TO_REPAIR
 from app.models import utc_now
 
 logger = logging.getLogger(__name__)
-PAGES = ("/", "/remote")
+PAGES = ("/", "/remote", "/pastor")
 CERTIFICATE_DAYS = 825
 
 

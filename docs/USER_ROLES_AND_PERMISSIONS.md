@@ -1,16 +1,20 @@
 # Roles and permissions
 
-## Today, in version 0.16.0
+## Today, in version 0.17.0
 
 | Role | What they can do |
 | --- | --- |
 | **Owner** | Everything, for every church. Adds churches, and controls phones, cloud sync, backups and speech models |
 | **Administrator** | Everything in their own church, also its name, campuses and people |
+| **Pastor** | Everything an operator can, and prepares sermons on the Pastor's Desk |
 | **Operator** | Runs services, presents, writes sermon records, makes lessons and sees results, connects phones |
 | **Phone that approves** | Approves and presents verses |
 | **Phone remote** | Presents verses that were already approved |
 
 Today's roles are a ladder: each one can do everything that the roles below it can do. A learner has only a nickname, not an account.
+
+**The Pastor's Desk is different.** Owners, administrators and pastors each have a desk, but every person finds only
+their own sermons. Nobody else can open, change or even count them, whatever their role.
 
 ## Planned, not built
 

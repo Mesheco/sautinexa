@@ -28,6 +28,7 @@ CHURCH = "/api/churches/{church_id}"
 SERVICE = f"{CHURCH}/services/{{service_id}}"
 LESSON = f"{SERVICE}/lesson"
 SCREEN = f"{CHURCH}/screen"
+DESK = f"{CHURCH}/desk"
 CLOUD = f"{CHURCH}/cloud"
 
 RULES: dict[str, Rule] = {
@@ -95,6 +96,15 @@ RULES: dict[str, Rule] = {
     f"GET {CHURCH}/phones": Rule("operator"),
     f"PUT {CHURCH}/phones": Rule("operator"),
     f"DELETE {CHURCH}/phones/{{phone_id}}": Rule("operator"),
+    # A pastor. Each one finds only their own sermons here, whatever else they may do.
+    f"GET {DESK}": Rule("pastor"),
+    f"POST {DESK}": Rule("pastor"),
+    f"GET {DESK}/{{sermon_id}}": Rule("pastor"),
+    f"PATCH {DESK}/{{sermon_id}}": Rule("pastor"),
+    f"DELETE {DESK}/{{sermon_id}}": Rule("pastor"),
+    f"GET {DESK}/{{sermon_id}}/file.docx": Rule("pastor"),
+    f"PUT {DESK}/{{sermon_id}}/sent": Rule("pastor"),
+    f"GET {CHURCH}/study": Rule("pastor"),
     # A church administrator
     f"PATCH {CHURCH}": Rule("admin"),
     f"POST {CHURCH}/campuses": Rule("admin"),

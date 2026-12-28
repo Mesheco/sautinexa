@@ -157,7 +157,7 @@ def test_without_signing_in_nothing_is_given(owner, service, browser):
     assert refused_addresses(browser(away=False), service) == everything - pictures
 
 
-@pytest.mark.parametrize("role", ["operator", "admin"])
+@pytest.mark.parametrize("role", ["operator", "pastor", "admin"])
 @pytest.mark.parametrize("away", [True, False])
 def test_each_person_can_use_only_what_their_role_allows(person, service, role, away):
     levels = accounts.LEVELS

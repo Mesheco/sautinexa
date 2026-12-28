@@ -78,7 +78,7 @@ def test_the_dashboard_and_the_backend_share_one_address(client, tmp_path):
     (pages / "assets" / "app.js").write_text("the program")
     front = TestClient(Front(client.app, pages), base_url="http://127.0.0.1:5173")
 
-    for page in ("/", "/projector?church=1", "/remote"):
+    for page in ("/", "/projector?church=1", "/remote", "/pastor"):
         answer = front.get(page)
         assert (answer.status_code, answer.text) == (200, "the dashboard")
         assert answer.headers["cache-control"] == "no-cache"

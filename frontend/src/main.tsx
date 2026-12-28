@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { DeskPage } from "./DeskPage";
 import { ProjectorPage } from "./ProjectorPage";
 import { RemotePage } from "./RemotePage";
 import { SessionGate } from "./session";
@@ -22,6 +23,10 @@ createRoot(document.getElementById("root")!).render(
     ) : address.pathname === "/remote" ? (
       <SessionGate phone>
         <RemotePage />
+      </SessionGate>
+    ) : address.pathname === "/pastor" ? (
+      <SessionGate desk>
+        <DeskPage />
       </SessionGate>
     ) : (
       <App />

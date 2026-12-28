@@ -89,7 +89,7 @@ def add_libraries() -> Path:
 
 
 def add_program() -> None:
-    kept = ["backend/app", "backend/migrations", "backend/alembic.ini", "README.md", "docs"]
+    kept = ["backend/app", "backend/migrations", "backend/alembic.ini", "README.md", "THIRD_PARTY_NOTICES.md", "docs"]
     kept += [f"scripts/{name}" for name in SCRIPTS]
     listed = subprocess.run(
         ["git", "ls-files", "-z", *kept], cwd=ROOT, check=True, capture_output=True, text=True
@@ -108,7 +108,7 @@ def add_program() -> None:
 
 def add_licences(packages: Path) -> None:
     """The licences ask that their text goes with every copy."""
-    parts = ["Software that comes with SautiNexa. docs/architecture.md also names the speech models."]
+    parts = ["Software that comes with SautiNexa. THIRD_PARTY_NOTICES.md also names the speech models."]
     parts += [f"Python {PYTHON}\n\n" + (STAGE / "python/LICENSE.txt").read_text(encoding="utf-8")]
     for info in sorted(packages.glob("*.dist-info")):
         about = Parser().parsestr((info / "METADATA").read_text(encoding="utf-8"))

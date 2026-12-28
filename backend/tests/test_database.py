@@ -88,3 +88,27 @@ def test_services_with_transcripts_survive_the_update_from_0_9(database_url):
         kept = new.query(Service).one()
         assert (kept.name, kept.campus_id) == ("Ibada", None)
         assert new.execute(text("SELECT count(*) FROM audio_sessions")).scalar() == 1
+
+
+def test_people_keep_their_roles_in_the_update_that_adds_pastors(database_url):
+    config = alembic_config(database_url)
+    command.upgrade(config, "0011")
+    user, church = uuid.uuid4().hex, uuid.uuid4().hex
+    with build_engine(database_url).begin() as old:
+        for statement in (
+            "INSERT INTO users (id, username, name, password, owner, created_at) "
+            f"VALUES ('{user}', 'grace', 'Grace', 'x', 0, '2026-12-23 09:00:00')",
+            "INSERT INTO memberships (user_id, church_id, role) "
+            f"VALUES ('{user}', '{church}', 'operator')",
+        ):
+            old.execute(text(statement))
+    command.upgrade(config, "head")
+    engine = build_engine(database_url)
+    with engine.begin() as new:
+        assert new.execute(text("SELECT role FROM memberships")).all() == [("operator",)]
+        new.execute(text("UPDATE memberships SET role = 'pastor'"))
+    with engine.connect() as new, pytest.raises(IntegrityError):
+        new.execute(text("UPDATE memberships SET role = 'king'"))
+    command.downgrade(config, "0011")
+    with engine.connect() as again:
+        assert again.execute(text("SELECT role FROM memberships")).all() == [("operator",)]

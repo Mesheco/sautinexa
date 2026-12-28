@@ -18,7 +18,11 @@ import { Field } from "./EntryForm";
 import { Panel } from "./Panel";
 import { useTask } from "./useTask";
 
-const ROLES: Record<Role, string> = { operator: "Operator", admin: "Administrator" };
+const ROLES: Record<Role, string> = {
+  operator: "Operator",
+  pastor: "Pastor",
+  admin: "Administrator",
+};
 const PASSWORD_HINT = "At least 10 letters or numbers. Three or four words together are good.";
 const formatTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -220,7 +224,11 @@ export function PeoplePanel({ church }: { church: Church }) {
                   </form>
                 ) : (
                   <div className="flex flex-wrap items-center gap-3">
-                    <span>They are signed out at once. What they wrote stays.</span>
+                    <span>
+                      They are signed out at once. What they wrote about services stays.{" "}
+                      {person.role !== "operator" &&
+                        "Sermons on their Pastor’s Desk are deleted if this is their only church, so ask them to save Word files first."}
+                    </span>
                     <button
                       className="button-stop"
                       disabled={busy}
@@ -256,6 +264,9 @@ export function PeoplePanel({ church }: { church: Church }) {
             <span className="mb-1.5 block font-medium">Role</span>
             <select name="role" className="field" defaultValue="operator">
               <option value="operator">Operator: runs services and writes sermon records</option>
+              <option value="pastor">
+                Pastor: also prepares sermons in private, on the Pastor’s Desk
+              </option>
               <option value="admin">
                 Administrator: also changes the church, campuses and people
               </option>

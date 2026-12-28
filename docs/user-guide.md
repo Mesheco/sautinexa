@@ -3,7 +3,7 @@
 SautiNexa will listen to a live sermon, find the Bible references, and let an operator approve
 each verse before it is projected.
 
-This is version 0.16.0. You can set up churches and services, listen to a microphone or mixer, and
+This is version 0.17.0. You can set up churches and services, listen to a microphone or mixer, and
 read and save a live transcript in English and Kiswahili. It finds the Bible passages that the
 speaker names or quotes, shows their exact text for you to approve, and projects what you choose.
 Afterwards, it keeps a record of each sermon, which you can search and save as a Word or PDF file.
@@ -18,7 +18,7 @@ You need Windows 10 or 11 with 64 bits, about 2.5 GB of free space, and 8 GB of 
 programs, and no commands.
 
 1. If SautiNexa is running, close its black window.
-2. Open `SautiNexa-Setup-0.16.0.exe`. Windows may say "Windows protected your PC", because the installer
+2. Open `SautiNexa-Setup-0.17.0.exe`. Windows may say "Windows protected your PC", because the installer
    has no paid certificate yet. If you got the file from us, press **More info**, then **Run anyway**.
 3. Press **Install**, then **Finish**. A black window opens, and then the dashboard in your browser.
 
@@ -220,6 +220,7 @@ Under **People**, press **Add a person** for each helper, and give them their fi
 | Role | What they can do |
 | --- | --- |
 | Owner | Everything, for every church. Only the owner adds churches, turns the phone connection on or off, connects cloud sync, restores backups and changes speech models |
+| Pastor | Everything an operator can, and prepares sermons in private on the Pastor's Desk |
 | Administrator | Everything in their own church, also its name, campuses and people |
 | Operator | Runs services, projects, writes sermon records, and connects phones |
 
@@ -232,6 +233,23 @@ computer.
 
 **If the owner forgets the password,** open **Reset the SautiNexa password** in the Start menu of the church
 computer.
+
+## The Pastor's Desk
+
+A pastor prepares sermons here before the service. Nobody else can open them, not even the owner.
+
+1. The owner makes an account for the pastor: **Settings**, **People**, **Add a person**, and the role **Pastor**.
+2. The pastor opens **SautiNexa Pastor's Desk** from the desktop, or presses **Pastor's Desk** on the sign-in page.
+3. Press **New sermon** and write. Every change is saved by itself.
+4. Under **Scripture**, type a passage such as `Yohana 3:16`, or words such as `good shepherd`, and press **Find**.
+   **Compare with** shows one more Bible.
+5. When the sermon is ready, choose the service and press **Send the passages**. The operator sees them under
+   Detected scripture, marked **Planned by the pastor**, and approves each one as usual.
+
+Only the passages are sent. The title, the text and the private notes stay on the desk.
+
+**Keep a copy.** These sermons are not in backups or cloud sync, so save a **Word file** and keep it in your own
+safe place. Private notes are in the file only if you tick the box. If a pastor's account is removed, their sermons are deleted.
 
 ## Use a phone as the remote control
 

@@ -1,7 +1,7 @@
 """Database tables. After changing this file, create a migration (see README)."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import (
@@ -492,7 +492,9 @@ class Membership(Base):
     """What a person may do in one church."""
 
     __tablename__ = "memberships"
-    __table_args__ = (CheckConstraint("role IN ('admin', 'operator')", name="role_known"),)
+    __table_args__ = (
+        CheckConstraint("role IN ('admin', 'pastor', 'operator')", name="role_known"),
+    )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -543,6 +545,33 @@ class LocalSetting(Base):
     value: Mapped[str] = mapped_column(String(200))
 
 
+class SermonDraft(Base):
+    """A sermon that a pastor is preparing. Only its writer may read it. It belongs to the person,
+    so it is kept like an account: never in a backup or online, because those can be read by
+    whoever holds the file."""
+
+    __tablename__ = "sermon_drafts"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    church_id: Mapped[uuid.UUID]
+    title: Mapped[str] = mapped_column(String(160), default="")
+    preach_on: Mapped[date | None]
+    message: Mapped[str] = mapped_column(Text, default="")  # the sermon in one or two sentences
+    passages: Mapped[list[str]] = mapped_column(JSON, default=list)  # such as "John 3:16"
+    points: Mapped[list[str]] = mapped_column(JSON, default=list)
+    body: Mapped[str] = mapped_column(Text, default="")
+    application: Mapped[str] = mapped_column(Text, default="")
+    prayer: Mapped[str] = mapped_column(Text, default="")
+    private_notes: Mapped[str] = mapped_column(Text, default="")
+    saves: Mapped[int] = mapped_column(default=0)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+
+
 LOCAL_TABLES = tuple(
-    model.__tablename__ for model in (User, Membership, SignIn, AccessEvent, LocalSetting)
+    model.__tablename__
+    for model in (User, Membership, SignIn, AccessEvent, LocalSetting, SermonDraft)
 )

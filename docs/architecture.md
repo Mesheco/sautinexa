@@ -114,15 +114,27 @@ touches the database. Both run on your own computer, so nothing needs the intern
 - **A missing word is a small change to a verse.** The quiz names the Bible, and shows the whole verse
   after the second quiz. We read the licences as allowing this, so ask a lawyer before you sell it.
 
-## Planned: Pastor's Desk and permissions (not built)
+## The Pastor's Desk
+
+Version 0.17.0 added the page `/pastor`, `app/routers/desk.py` and the table `sermon_drafts`.
+
+- **Found by writer, not by role.** Every address looks for a sermon by its writer and its church together, and
+  answers "not on your desk" to everybody else. A higher role gives a person their own desk, and no other.
+- **Kept like an account.** `sermon_drafts` is one of the tables that stay on the computer. They never go into a
+  backup or online, and a restore keeps them. The reason is that backups are not encrypted.
+- **Only passages cross to the service.** They become ordinary waiting passages with the note "Planned by the
+  pastor", so approval and projection work as before, and older copies in cloud sync stay readable.
+- **A counter in each sermon** stops an older window from saving over newer words.
+
+## Planned: sharing and permissions (not built)
 
 This is a proposal from 28 December 2026. It adds to what exists and changes no stored record.
 
 - **Permissions in place of a ladder.** Each address asks for one permission, not a level.
 - **Drafts stay apart from approved sermons.** The live service sees only a fixed, approved copy.
 - **Planned and heard verses are two lists.** Both still need a press of Project.
-- **New tables:** `permissions`, `sermon_series`, `sermon_drafts`, `sermon_versions`, `sermon_passages`,
-  `sermon_notes`, `sermon_shares`, `sermon_comments`, `approved_sermons` and `cross_references`.
+- **New tables:** `permissions`, `sermon_series`, `sermon_versions`,
+  `sermon_shares`, `sermon_comments`, `approved_sermons` and `cross_references`.
 - **Safe changes.** One small migration at a time, a backup first, and a test that updates an old database.
 - **To solve first:** accounts belong to one computer and are not in backups, so drafts must not sync until
   their author is known on every computer.
@@ -146,7 +158,7 @@ agreed on, and what a person must decide. The other tables in the product brief 
 designed around working features.
 
 Phase 8 added `campuses`, and `users`, `memberships`, `sign_ins`, `access_events` and
-`local_settings`, which belong to the computer and never leave it.
+`local_settings`, which belong to the computer and never leave it. Version 0.17.0 added `sermon_drafts`, which stays there too.
 
 Phase 9 added `listening_measurements`, `voice_tests` and `service_checks`, and the first words of a corrected
 line.
@@ -157,66 +169,4 @@ could still open the data file, because it is not encrypted.
 
 ## Libraries and licences
 
-These are the libraries we chose directly. Each was the newest version on the day it was
-added, 22 or 23 December 2026, except that Python 3.11 gets an older NumPy.
-
-| Library | Why we need it | Licence |
-| --- | --- | --- |
-| FastAPI | Builds the API and checks incoming data | MIT |
-| Uvicorn | Runs the API | BSD-3-Clause |
-| SQLAlchemy | Reads and writes the database, and also supports PostgreSQL | MIT |
-| Alembic | Applies database migrations | MIT |
-| pydantic-settings | Reads settings from `.env` | MIT |
-| websockets | Carries live audio and text | BSD-3-Clause |
-| sherpa-onnx | Runs the speech models | Apache-2.0 |
-| ONNX Runtime, with FlatBuffers, Protocol Buffers and packaging | Runs the Kiswahili model so that all its letters can be seen, and the punctuation model | MIT, Apache-2.0, BSD-3-Clause, Apache-2.0 or BSD-2-Clause |
-| msvc-runtime, on Windows only | Microsoft files that ONNX Runtime needs | Microsoft lets you give them out with a program if you have a licence for Visual Studio. The Community edition is free for small companies |
-| NumPy | Handles sound as numbers | BSD-3-Clause and others |
-| python-docx, with lxml | Writes Word files | MIT, BSD-3-Clause |
-| ReportLab, with Pillow and charset-normalizer | Writes PDF files | BSD, MIT-CMU, MIT |
-| pg8000, with scramp, asn1crypto and python-dateutil | Connects to the online database | BSD-3-Clause, MIT-0, MIT, BSD-3-Clause |
-| cryptography, with cffi and pycparser | Makes the certificate for the encrypted connection | Apache-2.0 or BSD-3-Clause, MIT-0, BSD-3-Clause |
-| psutil | Measures processor and memory use | BSD-3-Clause |
-| segno | Draws the square that a phone scans | BSD-3-Clause |
-| React | Builds the dashboard | MIT |
-| Lucide | Icons | ISC |
-| Vite, Tailwind CSS, TypeScript | Build and style the dashboard | MIT, MIT, Apache-2.0 |
-| pytest, HTTPX2, Ruff, Vitest, Testing Library, jsdom | Testing only | MIT or BSD-3-Clause |
-
-The installer also carries Python itself (PSF licence), from the Python Software Foundation's package on
-nuget.org. It is made with NSIS (zlib licence). `licences.txt` in the installed folder has the licence texts.
-
-Speech models, downloaded by setup or at the first start from the sherpa-onnx project on GitHub:
-
-| Model | Use | Licence |
-| --- | --- | --- |
-| Parakeet TDT 0.6B v2 (NVIDIA), converted by the sherpa-onnx project | English | CC BY 4.0. Commercial use is allowed, but the product must credit NVIDIA |
-| Omnilingual ASR 300M (Meta) | Kiswahili | Apache-2.0 |
-| Silero VAD | Finds speech | MIT |
-
-Comes with SautiNexa, in `backend/app/speech`:
-
-| File | Made from | Licence |
-| --- | --- | --- |
-| `punctuation/` | punct_cap_seg_47_language by 1-800-BAD-CODE, made smaller by `tools/shrink_punctuation.py` | Apache-2.0. We must say that we changed it |
-| `kiswahili_words.npz`, `kiswahili_writing.npz` | Counts of words in the Kiswahili Wikipedia (1 November 2023) and the Neno Bible, by `tools/build_words.py` and `tools/build_punctuation.py`. No sentences are in them | Both texts are CC BY-SA 4.0. Credit them, and share these two files under the same licence. Ask a lawyer before selling if this matters to you |
-
-`letter_patterns.json` was made from the training transcripts of FLEURS (Google, CC BY 4.0), plus a
-short list of church words. That licence allows commercial use, but the product must credit FLEURS.
-The script is `backend/tools/build_language_table.py`.
-`kiswahili_example.wav` is three and a half seconds of one FLEURS recording, under the same licence.
-
-The PDF font is Gentium Plus by SIL International, under the SIL Open Font License. It may be sold as
-part of a product, but not by itself. Keep `backend/app/sermons/fonts/OFL.txt` beside it.
-
-Setup changes one part of the Omnilingual model, so that it writes only Latin letters. Its licence
-asks us to say so if we give the changed model to others.
-
-All of these allow commercial use, as long as their licence notices are included with the product.
-One build tool that Tailwind brings in, `lightningcss`, uses MPL-2.0, which asks you to share changes
-only if you modify that tool itself.
-
-**Bible texts have their own licences.** `bible-versions.md` lists them. The Kiswahili Bible is
-CC BY-SA 4.0: keep its copyright notice, and if you change its words, share the changed text under
-the same licence and remove the Biblica name. The rest of SautiNexa does not fall under it, because
-the text is kept as a separate file. That is our reading, so ask a lawyer before you sell SautiNexa.
+They are listed in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), with the reason for each one.

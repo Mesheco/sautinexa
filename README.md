@@ -14,7 +14,7 @@
 
 | | |
 | --- | --- |
-| **Version** | 0.16.0, December 2026 |
+| **Version** | 0.17.0, December 2026 |
 | **Status** | A working prototype. It has not been used in a real church service or class yet |
 | **Runs on** | 64-bit Windows 10 or 11, 8 GB of memory, no graphics card |
 | **Internet** | Needed once, for the first setup. After that, listening, presenting, records and lessons work offline |
@@ -27,7 +27,11 @@
 
 ## The problem and the solution
 
-Today, when a preacher names a verse, a volunteer has to search for it by hand and project it before the moment passes. When the service ends, most of the teaching is lost.
+> Every week, churches generate valuable biblical teachings through sermons, worship and Bible study, yet much of this knowledge remains undocumented, difficult to retrieve and underutilised for future teaching and learning. Language barriers, limited digital tools and fragmented church workflows make it even harder to preserve and share this knowledge. SautiNexa addresses this challenge by transforming spoken sermons into searchable, verified and reusable knowledge—connecting sermon preparation, live communication, Scripture retrieval, preservation and Christian learning through one intelligent, offline-first platform.
+
+**Our promise:** Helping churches listen, understand, verify, preserve and teach the Word through responsible artificial intelligence.
+
+In daily church work, it looks like this. Today, when a preacher names a verse, a volunteer has to search for it by hand and project it before the moment passes. When the service ends, most of the teaching is lost.
 
 | The problem in church | What SautiNexa does today |
 | --- | --- |
@@ -42,11 +46,11 @@ Today, when a preacher names a verse, a volunteer has to search for it by hand a
 
 ## One sermon, five connected areas
 
-SautiNexa follows one sermon from preparation to learning. The live service, the record and the lesson work today. Preparation is planned.
+SautiNexa follows one sermon from preparation to learning. All five areas have working parts today. The table shows what is still missing.
 
 ```mermaid
 flowchart LR
-    A["1. Prepare<br/>Pastor's Desk<br/>(planned)"] -.-> B["2. Listen<br/>Live service"]
+    A["1. Prepare<br/>Pastor's Desk"] --> B["2. Listen<br/>Live service"]
     B --> C["3. Verify and present<br/>A person approves,<br/>the church sees it"]
     C --> D["4. Preserve<br/>Sermon record"]
     D --> E["5. Teach<br/>Lesson and quiz"]
@@ -66,7 +70,8 @@ No independent person has checked any feature yet.
 
 | Area | What it does | Status |
 | --- | --- | --- |
-| **1. Pastor's Desk** | Sermon preparation, research, private notes, approval by the pastor | ⚪ Planned |
+| **1. Pastor's Desk** | Its own sign-in and a pastor's role. Sermon editor, Bibles side by side, private notes, Word file, and the chosen passages sent to the live service | 🔵 Built |
+| | Sharing, comments, series, calendar, older versions and cross-references | ⚪ Planned |
 | **2. Live service** | Writes the words, in English and Kiswahili, and marks the language of each line | 🟢 Tested |
 | **3. Scripture and presentation** | Finds references and quotations, offers other possible passages, and waits for approval | 🟢 Tested |
 | | Presents on the projector window, with the phone as a remote | 🟢 Tested, but not with a real projector |
@@ -77,81 +82,105 @@ No independent person has checked any feature yet.
 | **5. Learning** | Lesson, teacher approval, bilingual quiz before and after, results | 🔵 Built |
 | | Learners on their own phones, classes and groups | ⚪ Planned |
 | **For everything** | Accounts for owners, administrators and operators | 🟢 Tested |
-| | Roles for pastors, researchers, media operators, teachers and learners | ⚪ Planned |
+| | Accounts for pastors | 🔵 Built |
+| | Roles for researchers, teachers and learners, and single permissions | ⚪ Planned |
 | | Daily backups and optional cloud sync | 🟡 Partly built: backups are not encrypted, and sync was never tried with two real computers |
 
 ## What works today, step by step
 
 SautiNexa opens with a welcome screen. The working screens can be light, or dark for a dimmed church.
 
-![The welcome screen, with the SautiNexa logo and the sign-in form](docs/images/welcome.png)
+![The welcome screen, with the SautiNexa logo and the sign-in form](docs/screenshots/01-welcome.png)
 
 ![Six steps: the preacher speaks, SautiNexa writes the words, finds and checks the verse, a person approves it, the church sees it, and SautiNexa keeps a record](docs/images/working-flow.png)
 
-This is a working program, not a design. All the screens below are real, from version 0.16.0. For the first ones, computer voices spoke a short sermon. With real speakers, Kiswahili still has more mistakes than English, as [What we measured](#what-we-measured) shows.
+This is a working program, not a design. All the screens below are real, from version 0.17.0. For the first ones, computer voices spoke a short sermon. With real speakers, Kiswahili still has more mistakes than English, as [What we measured](#what-we-measured) shows.
+
+### Before the service. The pastor prepares
+
+The pastor signs in to the **Pastor's Desk**, which has its own page and its own shortcut. They write the sermon, compare the passage in several Bibles, and keep private notes. It saves by itself.
+
+![The Pastor's Desk: the sermon on the left, and Psalm 23 in Kiswahili and English on the right](docs/screenshots/12-pastors-desk.png)
+
+Then they press **Send the passages**. Only the passages go to the operator, marked **Planned by the pastor**. Each one still waits for approval.
+
+![Planned passages waiting in the live service](docs/screenshots/13-planned-passages.png)
 
 ### Steps 1 and 2. Speak and listen
 
 The volunteer chooses the microphone and presses **Start listening**. The preacher speaks as usual. Words appear after each pause, and each line is marked **EN** for English or **SW** for Kiswahili.
 
-<img src="docs/images/step-1-listen.png" width="420" alt="The live transcript, with lines marked EN and SW">
+<img src="docs/screenshots/03-live-transcription.png" width="420" alt="The live transcript, with lines marked EN and SW">
 
 ### Step 3. Find and check the verse
 
 When the preacher names or quotes a passage, it appears under **Detected scripture** with its exact text. If SautiNexa had to guess, it says **Check this one**. Here it was not sure about Mathayo 5:3, so it asks the volunteer to compare.
 
-<img src="docs/images/step-2-find.png" width="420" alt="Three passages waiting for the volunteer. Mathayo 5:3 has a gold border and says Check this one">
+<img src="docs/screenshots/04-scripture-detection.png" width="420" alt="Three passages waiting for the volunteer. Mathayo 5:3 has a gold border and says Check this one">
 
 ### Step 4. A person approves
 
 The volunteer presses **Approve**, **Edit** or **Reject**. Nothing goes to the projector by itself.
 
-<img src="docs/images/step-3-approve.png" width="420" alt="Two approved passages, each with a Project button">
+<img src="docs/screenshots/05-scripture-approval.png" width="420" alt="Two approved passages, each with a Project button">
 
 ### Step 5. Show it to the church
 
 The volunteer presses **Project**. The verse appears on the projector, and in a live stream if the church uses OBS, a free streaming program. A phone on the same Wi-Fi can change the slides. Here one tick box shows both languages, each from a real Bible.
 
-![John 3:16 in Kiswahili on the left and English on the right](docs/images/step-4-project.png)
+![John 3:16 in Kiswahili on the left and English on the right](docs/screenshots/06-projector.png)
 
 ### Step 6. Keep the sermon record
 
 After the service, SautiNexa suggests topics and key points from the transcript. The church can change them, search old sermons, and save a Word or PDF file. This test sermon was too short for topics, so only key points were suggested.
 
-![The sermon record page](docs/images/step-5-record.png)
+![The sermon record page](docs/screenshots/07-sermon-record.png)
 
 ### Step 7. Turn the sermon into a lesson
 
 Press **Lesson and quiz**, then **Make a lesson**. SautiNexa copies the title, key points and approved verses. The teacher adds objectives, activities and questions to talk about, presses **Suggest questions**, and approves everything. Learners see nothing before that.
 
-![A lesson draft on the left. On the right, quiz questions with the right answer marked](docs/images/step-7-lesson.png)
+![A lesson draft on the left. On the right, quiz questions with the right answer marked](docs/screenshots/08-lesson.png)
 
 Each learner does the quiz before the lesson, and again after it, on the same laptop. They write a nickname, never a full name, and can change between Kiswahili and English at any moment.
 
-<img src="docs/images/step-8-quiz.png" width="560" alt="A quiz question in Kiswahili: which word is missing from James 1:5">
+<img src="docs/screenshots/09-quiz.png" width="560" alt="A quiz question in Kiswahili: which word is missing from James 1:5">
 
 The teacher then sees what changed, for each learner and each question. *The two learners in this picture are made up, and a script pressed their answers. No real class has used it yet.*
 
-![Learning results: right answers before and after the lesson](docs/images/step-9-results.png)
+![Learning results: right answers before and after the lesson](docs/screenshots/10-results.png)
 
 ### Try it yourself in one minute
 
 You need no microphone and no projector. Start SautiNexa, type `Warumi 8:28` in the box under **Detected scripture**, then press **Add**, **Approve** and **Project**. The small picture in the **Projector** panel shows what the church would see.
 
+### The whole path in eight words
+
+| Stage | What SautiNexa does | Works today? |
+| --- | --- | --- |
+| **Listen** | Takes sound from the microphone, on the laptop, and saves none of it | Yes |
+| **Understand** | Writes the words, and decides if each line is Kiswahili or English | Yes, with more mistakes in Kiswahili |
+| **Retrieve** | Finds the passage that was named or quoted, in the stored Bibles | Yes |
+| **Verify** | Checks that the passage exists, marks doubt, and waits for a person | Yes |
+| **Project** | Shows only the approved verse | Yes, but not tried with a real projector |
+| **Preserve** | Keeps a record that can be searched and saved as Word or PDF | Yes |
+| **Teach** | Turns the sermon into a lesson that a teacher approves | Yes, but no class has used it |
+| **Measure** | Compares quiz answers before and after. This shows what people remember, not faith or spiritual growth | Yes, but no class has used it |
+
 ## Why SautiNexa?
 
-Many good products do parts of this work. Some find verses offline, some help pastors to prepare, and some make lessons from sermons. **SautiNexa's idea is to join them into one path that works offline: live service, presentation, record and learning, and later preparation too.**
+Many good products do parts of this work. Some find verses offline, some help pastors to prepare, and some make lessons from sermons. **SautiNexa's idea is to join them into one path that works offline: preparation, live service, presentation, record and learning.**
 
 In the public pages that we read on 28 December 2026, we did not find one product that joins live verses, approval by a person, the church's own record, and a Kiswahili and English quiz before and after the lesson, all offline. We have not tested those products. [Read the full comparison](docs/COMPETITIVE_POSITIONING.md), which also says where we are behind.
 
 | Advantage | Status | What is true today |
 | --- | --- | --- |
-| **One connected workflow** | 🟡 Partly built | Live service to quiz works. Sermon preparation is missing |
+| **One connected workflow** | 🟡 Partly built | Preparation, live service, record and quiz work. Sharing between pastors is missing |
 | **Kenyan English and Kiswahili** | 🟡 Partly built | It hears both. Kiswahili still has about 18 wrong words in 100. We have not compared it with other products |
 | **Offline first** | 🟢 Tested | No paid online service is needed |
 | **The church's own sermon knowledge** | 🟡 Partly built | Search with times works. Ask SautiNexa is planned |
-| **Bible research with sources** | 🟡 Partly built | Search shows the exact verse and Bible. Cross-references are planned |
-| **Team work with roles** | 🟡 Partly built | Three roles work. Pastor's roles and shared drafts are planned |
+| **Bible research with sources** | 🟡 Partly built | Search shows the exact verse and Bible. A pastor can compare the Bibles side by side. Cross-references are planned |
+| **Team work with roles** | 🟡 Partly built | Four roles work: owner, administrator, pastor and operator. Shared drafts are planned |
 | **A person controls every verse** | 🟢 Tested | Nothing is presented without approval, and an unclear verse is marked |
 | **Affordable for small churches** | 🟡 Partly built | It runs on an ordinary laptop. The prices are a proposal, not tested with a church |
 
@@ -159,13 +188,11 @@ In the public pages that we read on 28 December 2026, we did not find one produc
 
 **There is no code for this section yet.** The details and the order are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-### Pastor's Desk
+### Pastor's Desk, second part
 
-- **A sermon editor**, with title, passages, main points, application and prayer points. It saves by itself and keeps old versions.
-- **Bible research**, with Bibles side by side and cross-references. Every result shows its source.
-- **Private notes.** Only the pastor who wrote them can read them, unless they share them.
 - **Team work.** A researcher adds passages and comments, and the senior pastor approves.
-- **From desk to screen.** After approval, the planned verses wait in the live service, ready to present. They stay apart from the verses that SautiNexa hears.
+- **More for each sermon:** series, calendar, audience, further reading, and older versions to go back to.
+- **Cross-references**, once we have data with a clear licence.
 
 ### Ask SautiNexa
 
@@ -259,7 +286,7 @@ All of these are people or computer voices reading aloud, not preaching. **Sauti
 | Kiswahili, 102 recordings of other speakers | 0.13.0 | About 18 wrong words in 100. The same recordings gave about 28 before |
 | Bible passages in 58 Kiswahili sentences, computer voice | 0.13.0 | 38 found, 4 wrong suggestions |
 | Time until words appeared, English, the founder's laptop | 0.11.0 | About 5 seconds |
-| Automatic tests, on Linux | 0.16.0 | 555 backend and 66 dashboard tests passed. 2 were skipped |
+| Automatic tests, on Linux | 0.17.0 | 571 backend and 71 dashboard tests passed. 2 were skipped |
 
 The founder's earlier Kiswahili readings had 30 and 24 wrong words on 0.11.0, and 23 on 0.12.0. English is ahead, and Kiswahili is still improving. A church can repeat these tests with its own voices, on the **Check accuracy** page.
 
@@ -279,7 +306,8 @@ The method and older results are in the [last phase report](docs/phase-9-report.
 - **Bible text is never generated.** It comes only from the stored Bibles.
 - **Key points are copied, not written.** They are sentences from the transcript, so they never say what the preacher didn't say.
 - **Sound is never saved.** Only the words are kept, on the church's own computer.
-- **Accounts and roles** for owners, administrators and operators. Passwords are stored only in a scrambled form (scrypt). The backend checks every address, and refuses one that has no rule.
+- **Only the writer can open a sermon on the Pastor's Desk.** The owner, administrators, operators and other pastors are refused, and automatic tests check this. The owner can still set a new password for a pastor, and the program then writes that in its list of events.
+- **Accounts and roles** for owners, administrators, pastors and operators. Passwords are stored only in a scrambled form (scrypt). The backend checks every address, and refuses one that has no rule.
 - **One church cannot open another church's records.** Automatic tests check this.
 - **Learners are known by nicknames only.** Their results are never synced, and can be deleted. Before children use it, ask a parent or guardian.
 - **Cloud sync is off** until the owner connects it. It then sends the church's records, with their transcripts, to an online database that the church chooses.
@@ -306,7 +334,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 | `backend/tests/` | Backend tests |
 | `frontend/src/` | The dashboard and its tests |
 | `installer/` | Makes the Windows installer |
-| `docs/` | User guide, architecture, Bible licences, and a report for each phase |
+| `docs/` | User guide, architecture, Bible licences, readiness check, and a report for each phase |
 
 **Settings:** SautiNexa runs without any. `backend/.env.example` shows two that you can change: where the records are, and where backups go. The database is created and updated by itself.
 
@@ -327,9 +355,9 @@ More help is in [docs/user-guide.md](docs/user-guide.md). A plan for showing Sau
 
 | When | What |
 | --- | --- |
-| **Current release, 0.16.0** | Live service, presentation, sermon record, lesson and quiz |
-| **Immediate priorities** | Confirm 0.16.0 on Windows. Try a real projector and OBS. Encrypt backups. Permissions for each role |
-| **Next release** | Pastor's Desk: sermon editor, private notes, approval, planned verses in the live service |
+| **Current release, 0.17.0** | Pastor's Desk, live service, presentation, sermon record, lesson and quiz |
+| **Immediate priorities** | Confirm 0.17.0 on Windows. Try a real projector and OBS. Encrypt backups. Permissions for each role |
+| **Next release** | Pastor's Desk, second part: sharing, comments, older versions, series and calendar |
 | **After that** | Kiswahili tests with more Kenyan voices. Cross-references. Ask SautiNexa. Fairer quizzes before and after |
 | **Later** | Congregation Connect, licence keys, M-Pesa, Sheng and other languages |
 
@@ -341,7 +369,9 @@ The reasons and sizes are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 - Kiswahili still has too many mistakes to sell the product.
 - It has not been tried in a real service, with a church mixer, or with a real projector.
+- The Pastor's Desk is new. No pastor has used it yet. Its sermons are only on one computer, so the pastor should save Word files.
 - Learners take turns on one laptop, and both quizzes use the same questions.
+- The readiness check, with every feature and its label, is in [docs/READINESS.md](docs/READINESS.md).
 - On a real Windows laptop, 551 of 554 backend tests passed with version 0.15.0. We corrected the 3 causes in 0.15.1, one in the program and two in the tests, but have not run it there yet.
 - The NIV and other modern Bibles are missing, because their publishers must give permission first.
 - The menus are in English. Only the quiz is in both languages.
@@ -383,6 +413,6 @@ Claude helped to build SautiNexa. It is not inside it, and SautiNexa does not us
 | Free Bible Version, © 2018 Dr. Jonathan Gallagher | CC BY-SA 4.0 |
 | Biblica® Toleo Wazi Neno: Bibilia Takatifu™, © 1984, 1989, 2009, 2015 Biblica, Inc. | CC BY-SA 4.0 |
 
-All Bible texts were downloaded from eBible.org. The software libraries are listed in [docs/architecture.md](docs/architecture.md), and the Bible licences in [docs/bible-versions.md](docs/bible-versions.md).
+All Bible texts were downloaded from eBible.org. All parts by others, with their licences, are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and the Bible licences in [docs/bible-versions.md](docs/bible-versions.md).
 
 SautiNexa's own code: © 2026 [your name]. No open-source licence has been chosen, so please ask before you reuse it.

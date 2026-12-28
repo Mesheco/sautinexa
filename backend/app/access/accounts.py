@@ -16,9 +16,9 @@ from sqlalchemy.orm import Session
 from app.access.passwords import NOBODY, matches
 from app.models import AccessEvent, Membership, SignIn, User, utc_now
 
-Level = Literal["remote", "approver", "operator", "admin", "owner"]
+Level = Literal["remote", "approver", "operator", "pastor", "admin", "owner"]
 # Each may do everything that the ones before it may do.
-LEVELS: tuple[Level, ...] = ("remote", "approver", "operator", "admin", "owner")
+LEVELS: tuple[Level, ...] = ("remote", "approver", "operator", "pastor", "admin", "owner")
 
 # How long a browser stays signed in without being used.
 STAYS_HERE = timedelta(days=30)

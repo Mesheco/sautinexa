@@ -34,7 +34,7 @@ from app.database import alembic_config
 # and OBS keeps working.
 PORT = 5173
 ADDRESS = f"http://127.0.0.1:{PORT}"
-PAGES = ("/", "/projector", "/remote")
+PAGES = ("/", "/projector", "/remote", "/pastor")
 # Where SautiNexa was before it had an installer.
 EARLIER = Path("C:/Projects/sautinexa/backend")
 KEEP_AWAKE = 0x80000000 | 0x00000001 | 0x00000002  # until it ends, the computer and the screens
@@ -145,6 +145,11 @@ def prepare(settings: Settings) -> None:
     command.upgrade(migrations, "head")
 
 
+def first_page() -> str:
+    """The second shortcut opens the Pastor's Desk, with its own sign-in."""
+    return f"{ADDRESS}/pastor" if "--pastor" in sys.argv else ADDRESS
+
+
 def open_when_ready(server: uvicorn.Server) -> None:
     while not server.started:
         if server.should_exit:
@@ -157,14 +162,14 @@ def open_when_ready(server: uvicorn.Server) -> None:
         flush=True,
     )
     if "--no-browser" not in sys.argv:
-        webbrowser.open(ADDRESS)
+        webbrowser.open(first_page())
 
 
 def start() -> None:
     settings = Settings()
     if version := running_version():
         if version == APP_VERSION and not in_use(8000):
-            webbrowser.open(ADDRESS)  # the shortcut was pressed twice
+            webbrowser.open(first_page())  # the shortcut was pressed twice
             return
         raise Problem(
             "Another SautiNexa is running. Close its black window, then start this one. "

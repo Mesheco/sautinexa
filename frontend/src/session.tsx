@@ -23,13 +23,15 @@ export function useSession(): Known {
 interface Props {
   /** For the remote control, which connects with a code. */
   phone?: boolean;
+  /** For the Pastor's Desk, which has its own sign-in page. */
+  desk?: boolean;
   /** Shown until the backend has answered. */
   waiting?: ReactNode;
   children: ReactNode;
 }
 
 /** Shows what is inside only to somebody who is signed in, and asks the others to sign in. */
-export function SessionGate({ phone, waiting, children }: Props) {
+export function SessionGate({ phone, desk, waiting, children }: Props) {
   const [session, setSession] = useState<Session | null>(null);
   const [problem, setProblem] = useState("");
 
@@ -76,7 +78,7 @@ export function SessionGate({ phone, waiting, children }: Props) {
       <main className="flex min-h-dvh flex-col">
         <Welcome>
           <WelcomeCard>
-            {phone ? <PhoneCodePage onDone={setSession} /> : <SignInPage onDone={setSession} />}
+            {phone ? <PhoneCodePage onDone={setSession} /> : <SignInPage desk={desk} onDone={setSession} />}
           </WelcomeCard>
         </Welcome>
       </main>

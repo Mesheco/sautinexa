@@ -63,6 +63,7 @@ VIAddVersionKey "LegalCopyright" ""
   RMDir /r "$INSTDIR\scripts"
   RMDir /r "$INSTDIR\docs"
   Delete "$INSTDIR\README.md"
+  Delete "$INSTDIR\THIRD_PARTY_NOTICES.md"
   Delete "$INSTDIR\licences.txt"
   Delete "$INSTDIR\sautinexa.ico"
 !macroend
@@ -96,6 +97,9 @@ Section
   SetOutPath "$INSTDIR\backend" ; the shortcuts start in this folder
   CreateShortcut "$DESKTOP\SautiNexa.lnk" "${PYTHON}" "-m app.launch" "$INSTDIR\sautinexa.ico"
   CreateShortcut "${MENU}\SautiNexa.lnk" "${PYTHON}" "-m app.launch" "$INSTDIR\sautinexa.ico"
+  ; The pastor's own way in. It also starts SautiNexa when that is not running yet.
+  CreateShortcut "$DESKTOP\SautiNexa Pastor's Desk.lnk" "${PYTHON}" "-m app.launch --pastor" "$INSTDIR\sautinexa.ico"
+  CreateShortcut "${MENU}\SautiNexa Pastor's Desk.lnk" "${PYTHON}" "-m app.launch --pastor" "$INSTDIR\sautinexa.ico"
   ; These end by themselves, so "pause" keeps the window open until somebody has read it.
   CreateShortcut "${MENU}\Let phones connect to SautiNexa.lnk" "$SYSDIR\cmd.exe" \
     '/c "powershell -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\scripts\allow-phones.ps1" & pause"' "$INSTDIR\sautinexa.ico"
@@ -120,6 +124,7 @@ Section "Uninstall"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$DESKTOP\SautiNexa.lnk"
+  Delete "$DESKTOP\SautiNexa Pastor's Desk.lnk"
   RMDir /r "${MENU}"
   DeleteRegKey HKCU "${KEY}"
   MessageBox MB_ICONINFORMATION "SautiNexa was removed. Your records are still in $LOCALAPPDATA\SautiNexa, and your backups in $PROFILE\SautiNexa Backups. Delete those folders only if you no longer need them." /SD IDOK

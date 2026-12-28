@@ -22,6 +22,40 @@ All ten were downloaded from eBible.org. The last five English ones are for read
 choose and present them, but listening does not search them for quotations. Psalm titles, such as "A Psalm of David", are part of verse
 1 there, so they are shown with it.
 
+## Licence record
+
+We opened each evidence page on 28 December 2026. "Yes" means that the licence on that page allows it, as we read it.
+
+| Bible | Publisher or copyright holder | Licence | Evidence |
+| --- | --- | --- | --- |
+| King James Version (KJV) | Crown patent in the UK. No copyright elsewhere | Public domain | [eBible.org page](https://ebible.org/eng-kjv2006/copyright.htm) |
+| Berean Standard Bible (BSB) | BSB Publishing, LLC (contributor) | Public domain | [eBible.org page](https://ebible.org/engbsb/copyright.htm) |
+| World English Bible (WEB) | eBible.org. The name is its trademark | Public domain | [eBible.org page](https://ebible.org/engwebp/copyright.htm) |
+| American Standard Version (ASV) | No copyright (1901) | Public domain | [eBible.org page](https://ebible.org/eng-asv/copyright.htm) |
+| Young's Literal Translation (YLT) | No copyright. Robert Young | Public domain | [eBible.org page](https://ebible.org/engylt/copyright.htm) |
+| Darby Translation (DBY) | No copyright. J. N. Darby | Public domain | [eBible.org page](https://ebible.org/engDBY/copyright.htm) |
+| Revised Version (1895) (RV) | No copyright (1895) | Public domain | [eBible.org page](https://ebible.org/eng-rv/copyright.htm) |
+| Webster Bible (WBS) | No copyright. Noah Webster | Public domain | [eBible.org page](https://ebible.org/engwebster/copyright.htm) |
+| Free Bible Version (FBV) | © 2018 Dr. Jonathan Gallagher | CC BY-SA 4.0 | [eBible.org page](https://ebible.org/engfbv/copyright.htm) |
+| Neno: Bibilia Takatifu (NENO) | © 1984, 1989, 2009, 2015 Biblica, Inc. | CC BY-SA 4.0 | [eBible.org page](https://ebible.org/swhonen/copyright.htm) |
+
+| Question | Eight public domain Bibles | Free Bible Version and Neno (CC BY-SA 4.0) |
+| --- | --- | --- |
+| Sell it inside a product? | Yes. In the United Kingdom, printing the King James needs permission | Yes, with the copyright notice |
+| Store it offline? | Yes | Yes |
+| Give copies to others? | Yes | Yes, under the same licence |
+| Change the words? | Yes. A changed World English Bible may not keep its name | Yes, if we say so and share the changed text under the same licence. We don't change them |
+| Must we name the source? | No, but SautiNexa does | Yes. SautiNexa shows the notice on the Bibles panel and in saved files |
+| Process it with a computer? | Nothing forbids it | The licence does not name AI. It allows adapting the text. Ask a lawyer before training a model with it |
+| Does it end? | No | No end date. It ends for somebody who breaks its rules |
+
+**What SautiNexa does with the text:** it searches it, shows it, and takes one word out for a quiz question. It has
+no language model, and never rewrites a verse. We counted the words of the Neno Bible once, to help Kiswahili
+spelling. [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) says how that file is shared.
+
+**NIV:** not included, and it stays out until Biblica gives written permission. The same is true for every version in the
+next table.
+
 ## Popular versions that need permission
 
 SautiNexa does not include these. Permission to quote some verses in a book or a church bulletin does

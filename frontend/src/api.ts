@@ -25,9 +25,9 @@ export interface Service {
 }
 
 /** Each may do everything that the ones before it may do. */
-export const LEVELS = ["remote", "approver", "operator", "admin", "owner"] as const;
+export const LEVELS = ["remote", "approver", "operator", "pastor", "admin", "owner"] as const;
 export type Level = (typeof LEVELS)[number];
-export type Role = "admin" | "operator";
+export type Role = "admin" | "pastor" | "operator";
 export type PhoneRole = "remote" | "approver";
 
 /** Who uses this browser. */
@@ -768,3 +768,71 @@ export const getNetwork = () => request<Network>("/network");
 export const changeNetwork = (on: boolean) => request<Network>("/network", { on }, "PUT");
 
 export const listAccessEvents = () => request<AccessEvent[]>("/access-events");
+
+/** A sermon in the list on the Pastor's Desk. */
+export interface SermonLine {
+  id: string;
+  title: string;
+  /** Such as "2027-01-03". */
+  preach_on: string | null;
+  updated_at: string;
+}
+
+/** What a pastor writes before the service. Only the writer gets it from the backend. */
+export interface SermonDraft extends SermonLine {
+  /** Counts the changes, so that two windows cannot undo each other. */
+  saves: number;
+  message: string;
+  /** Such as "John 3:16". The backend writes them all in the same way. */
+  passages: string[];
+  points: string[];
+  body: string;
+  application: string;
+  prayer: string;
+  private_notes: string;
+}
+
+export type SermonChange = Partial<Omit<SermonDraft, "id" | "saves" | "updated_at">>;
+
+/** One passage in several Bibles, word for word. */
+export interface StudyPassage {
+  passage: string;
+  texts: {
+    label: string;
+    translation: string;
+    name: string;
+    language: Language;
+    verses: { number: number; text: string }[];
+  }[];
+}
+
+const deskPath = (church: Church) => `/churches/${church.id}/desk`;
+
+export const listDesk = (church: Church) => request<SermonLine[]>(deskPath(church));
+
+export const startSermon = (church: Church) =>
+  request<SermonDraft>(deskPath(church), undefined, "POST");
+
+export const readSermon = (church: Church, id: string) =>
+  request<SermonDraft>(`${deskPath(church)}/${id}`);
+
+export const changeSermon = (church: Church, id: string, saves: number, change: SermonChange) =>
+  request<SermonDraft>(`${deskPath(church)}/${id}`, { ...change, saves }, "PATCH");
+
+export const deleteSermon = (church: Church, id: string) =>
+  request<void>(`${deskPath(church)}/${id}`, undefined, "DELETE");
+
+export const sermonFileAddress = (church: Church, id: string, privateNotes: boolean) =>
+  `/api${deskPath(church)}/${id}/file.docx?private_notes=${privateNotes}`;
+
+export const sendPassages = (church: Church, id: string, serviceId: string, language: Language) =>
+  request<{ sent: number; already_there: number }>(
+    `${deskPath(church)}/${id}/sent`,
+    { service_id: serviceId, language },
+    "PUT",
+  );
+
+export const studyPassage = (church: Church, passage: string, compare: string) =>
+  request<StudyPassage>(
+    `/churches/${church.id}/study?${new URLSearchParams(compare ? { passage, compare } : { passage })}`,
+  );

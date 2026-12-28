@@ -4,11 +4,11 @@ Use only what works. Say clearly which parts are planned.
 
 | Step | What to show | Status |
 | --- | --- | --- |
-| 1. A pastor signs in | Accounts work. There is no pastor's role yet | Partly built |
-| 2. The pastor prepares a sermon | Show the plan in the README | Planned |
-| 3. The sermon is approved | Show the plan in the README | Planned |
-| 4. A media operator signs in | The operator's account works, with wide access | Partly built |
-| 5. The approved sermon is used live | Show the plan in the README | Planned |
+| 1. A pastor signs in | The Pastor's Desk has its own sign-in | Works |
+| 2. The pastor prepares a sermon | Title, points, Psalm 23 in two Bibles, private notes | Works |
+| 3. The passages go to the service | Press Send the passages | Works |
+| 4. A media operator signs in | The operator sees only the passages, and no notes | Works |
+| 5. A planned passage is approved | Approve, then Project | Works |
 | 6. SautiNexa writes English and Kiswahili | Speak, or play a sermon | Works |
 | 7. A verse is found, approved and presented | Approve, then Project | Works |
 | 8. The sermon is saved | Sermon record, search, Word file | Works |
