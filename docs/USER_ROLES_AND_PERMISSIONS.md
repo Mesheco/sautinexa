@@ -1,6 +1,6 @@
 # Roles and permissions
 
-## Today, in version 0.15.0
+## Today, in version 0.15.1
 
 | Role | What they can do |
 | --- | --- |

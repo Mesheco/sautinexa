@@ -1,6 +1,6 @@
 # Bible versions
 
-Checked on 22 December 2026. This is general information, not legal advice. Before you sell
+Checked on 22 December 2026, and the last five English Bibles on 28 December 2026. This is general information, not legal advice. Before you sell
 SautiNexa, ask a lawyer to confirm it.
 
 ## Included
@@ -11,9 +11,15 @@ SautiNexa, ask a lawyer to confirm it.
 | Berean Standard Bible (BSB) | English, modern | Public domain |
 | World English Bible (WEB) | English, modern | Public domain. Keep the name only for the unchanged text |
 | American Standard Version (ASV, 1901) | English | Public domain |
+| Young's Literal Translation (YLT) | English, very close to the Hebrew and Greek | Public domain |
+| Darby Translation (DBY) | English | Public domain |
+| Revised Version (RV, 1895) | English | Public domain |
+| Webster Bible (WBS) | English, a revision of the King James | Public domain |
+| Free Bible Version (FBV) | English, modern and simple | CC BY-SA 4.0, © 2018 Dr. Jonathan Gallagher. Commercial use is allowed with the copyright notice |
 | Neno: Bibilia Takatifu (Biblica, 2015) | Kiswahili | CC BY-SA 4.0. Commercial use is allowed with the copyright notice |
 
-All five were downloaded from eBible.org. Psalm titles, such as "A Psalm of David", are part of verse
+All ten were downloaded from eBible.org. The last five English ones are for reading and comparing. You can
+choose and present them, but listening does not search them for quotations. Psalm titles, such as "A Psalm of David", are part of verse
 1 there, so they are shown with it.
 
 ## Popular versions that need permission
@@ -43,6 +49,14 @@ expect.
   for the LORD, which most churches here do not use.
 - **Biblia Takatifu, Unlocked Literal Bible (Door43)**, free. Some verses have typing mistakes and
   translators' notes inside the text, which would appear on the screen.
+
+- **NET Bible.** eBible.org gives it an "other licence", so ask its publisher first.
+- **Literal Standard Version**, free. Its text file has signs inside the verses, which would appear on the screen.
+- **Geneva Bible (1599) and Douay-Rheims**, free. The first has old spelling, such as "heauen". The second
+  numbers many Psalms in another way, so the wrong Psalm could appear.
+- **Bible in Basic English**, free on eBible.org, but we could not confirm this for every country.
+
+Biblica also offers whole Bibles in Kikuyu and Dholuo under CC BY-SA. SautiNexa does not show those languages yet.
 
 ## Add a version after you get permission
 

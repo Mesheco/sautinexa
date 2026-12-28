@@ -9,7 +9,7 @@ from app.config import Settings
 from app.database import build_engine
 from app.main import create_app
 from app.models import BibleTranslation, BibleVerse
-from app.scripture.bible import Library
+from app.scripture.bible import READING_ONLY, Library
 from app.scripture.finder import ScriptureFinder
 from app.scripture.parser import Reference
 from app.scripture.quotes import QuoteFinder, Verse, split_words
@@ -269,3 +269,22 @@ def test_a_quotation_is_found_straight_after_ordinary_talk():
     assert finder.find("We thank God for our visitors this morning.", "en") == []
     found = finder.find("The Lord is my shepherd, I shall not want.", "en")
     assert [one.reference for one in found] == [Reference(19, 23, 1)]
+
+
+def test_bibles_for_reading_are_shown_but_not_searched_for_quotations(migrated_url, speech):
+    settings = Settings(database_url=migrated_url)
+    listed = json.loads((settings.bibles_dir / "bibles.json").read_text(encoding="utf-8"))
+    assert {bible["code"] for bible in listed} >= set(READING_ONLY)
+    with TestClient(create_app(settings, speech), base_url="http://localhost") as client:
+        church = client.post("/api/churches", json={"name": "Neema"}).json()
+        body = {"name": "Ibada", "starts_at": "2026-12-27T09:00:00+03:00"}
+        made = client.post(f"/api/churches/{church['id']}/services", json=body).json()
+        client.patch(f"/api/churches/{church['id']}/bibles", json={"english_bible": "FBV"})
+        service = f"/api/churches/{church['id']}/services/{made['id']}"
+        shown = client.post(f"{service}/scripture", json={"passage": "John 11:35"}).json()
+        assert shown["translation"] == "FBV"
+        assert shown["verses"][0]["text"] == "Then Jesus cried too."
+        library = client.app.state.library.open()
+    listened = [bible for bible in listed if bible["language"] == "en"]
+    assert len(listened) - len(READING_ONLY) == 4
+    assert len(library.quotes["en"]._verses) < 4 * 31_103

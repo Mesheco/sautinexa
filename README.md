@@ -10,7 +10,7 @@
 
 | | |
 | --- | --- |
-| **Version** | 0.15.0, December 2026 |
+| **Version** | 0.15.1, December 2026 |
 | **Status** | A working prototype. It has not been used in a real church service or class yet |
 | **Runs on** | 64-bit Windows 10 or 11, 8 GB of memory, no graphics card |
 | **Internet** | Needed once, for the first setup. After that, listening, presenting, records and lessons work offline |
@@ -67,7 +67,7 @@ No independent person has checked any feature yet.
 | **3. Scripture and presentation** | Finds references and quotations, offers other possible passages, and waits for approval | 🟢 Tested |
 | | Presents on the projector window, with the phone as a remote | 🟢 Tested, but not with a real projector |
 | | Kiswahili and English side by side, and a page for OBS | 🔵 Built |
-| | Searches five stored Bibles by reference or by word | 🔵 Built |
+| | Ten stored Bibles, nine in English and one in Kiswahili. The church chooses one for each language, and searches it by reference or by word | 🔵 Built |
 | **4. Church knowledge** | Sermon record, topics, key points, Word and PDF files, search with times | 🔵 Built |
 | | Ask SautiNexa, which answers from the church's own sermons | ⚪ Planned |
 | **5. Learning** | Lesson, teacher approval, bilingual quiz before and after, results | 🔵 Built |
@@ -218,7 +218,7 @@ flowchart TB
         MIC["Microphone or mixer"] --> UI["Dashboard<br/>React and TypeScript"]
         UI <-->|"live connection"| API["Backend<br/>Python and FastAPI<br/>checks who may do what"]
         API --> SPEECH["Speech models<br/>English and Kiswahili"]
-        API --> BIBLE["Five stored Bibles"]
+        API --> BIBLE["Ten stored Bibles"]
         API <--> DB[("SQLite<br/>church records")]
         API --> SCREEN["Projector window and OBS"]
     end
@@ -251,7 +251,7 @@ All of these are people or computer voices reading aloud, not preaching. **Sauti
 | Kiswahili, 102 recordings of other speakers | 0.13.0 | About 18 wrong words in 100. The same recordings gave about 28 before |
 | Bible passages in 58 Kiswahili sentences, computer voice | 0.13.0 | 38 found, 4 wrong suggestions |
 | Time until words appeared, English, the founder's laptop | 0.11.0 | About 5 seconds |
-| Automatic tests, on Linux | 0.15.0 | 554 backend and 66 dashboard tests passed. 2 were skipped |
+| Automatic tests, on Linux | 0.15.1 | 555 backend and 66 dashboard tests passed. 2 were skipped |
 
 The founder's earlier Kiswahili readings had 30 and 24 wrong words on 0.11.0, and 23 on 0.12.0. English is ahead, and Kiswahili is still improving. A church can repeat these tests with its own voices, on the **Check accuracy** page.
 
@@ -261,7 +261,7 @@ The founder's earlier Kiswahili readings had 30 and 24 wrong words on 0.11.0, an
 - The founder's readings are small demonstrations by one person, not an independent test.
 - We have no measurement yet of sermons that mix both languages, of Kenyan names in the Bible, or of church noise.
 - The 2 skipped tests need a PostgreSQL server. On 28 December they also passed, with PostgreSQL 16 on our Linux computer.
-- On 28 December we ran all tests again, from a fresh copy of the code, with the setup, start and test scripts below. That was PowerShell on Linux, not Windows.
+- On 28 December we also ran all tests of 0.15.0 from a fresh copy of the code, with the setup, start and test scripts below. That was PowerShell on Linux, not Windows.
 
 The method and older results are in the [last phase report](docs/phase-9-report.md).
 
@@ -319,8 +319,8 @@ More help is in [docs/user-guide.md](docs/user-guide.md). A plan for showing Sau
 
 | When | What |
 | --- | --- |
-| **Current release, 0.15.0** | Live service, presentation, sermon record, lesson and quiz |
-| **Immediate priorities** | Confirm 0.15.0 on Windows. Try a real projector and OBS. Encrypt backups. Permissions for each role |
+| **Current release, 0.15.1** | Live service, presentation, sermon record, lesson and quiz |
+| **Immediate priorities** | Confirm 0.15.1 on Windows. Try a real projector and OBS. Encrypt backups. Permissions for each role |
 | **Next release** | Pastor's Desk: sermon editor, private notes, approval, planned verses in the live service |
 | **After that** | Kiswahili tests with more Kenyan voices. Cross-references. Ask SautiNexa. Fairer quizzes before and after |
 | **Later** | Congregation Connect, licence keys, M-Pesa, Sheng and other languages |
@@ -334,7 +334,8 @@ The reasons and sizes are in [docs/ROADMAP.md](docs/ROADMAP.md).
 - Kiswahili still has too many mistakes to sell the product.
 - It has not been tried in a real service, with a church mixer, or with a real projector.
 - Learners take turns on one laptop, and both quizzes use the same questions.
-- Version 0.15.0 has passed its automatic tests on Linux. [Remove this line when it works on your laptop.]
+- On a real Windows laptop, 551 of 554 backend tests passed with version 0.15.0. We corrected the 3 causes in 0.15.1, one in the program and two in the tests, but have not run it there yet.
+- The NIV and other modern Bibles are missing, because their publishers must give permission first.
 - The menus are in English. Only the quiz is in both languages.
 
 ## How it was built with AI
@@ -370,7 +371,8 @@ Claude helped to build SautiNexa. It is not inside it, and SautiNexa does not us
 | punct_cap_seg_47_language, by 1-800-BAD-CODE. Made smaller by us | Apache-2.0 |
 | FLEURS, by Google. Letter patterns and one short recording | CC BY 4.0 |
 | Kiswahili word counts, made by us from the Kiswahili Wikipedia and the Neno Bible | CC BY-SA 4.0 |
-| King James, Berean Standard, World English and American Standard Bibles | Public domain. Printing the King James in the United Kingdom needs permission |
+| King James, Berean Standard, World English, American Standard, Young's Literal, Darby, Revised (1895) and Webster Bibles | Public domain. Printing the King James in the United Kingdom needs permission |
+| Free Bible Version, © 2018 Dr. Jonathan Gallagher | CC BY-SA 4.0 |
 | Biblica® Toleo Wazi Neno: Bibilia Takatifu™, © 1984, 1989, 2009, 2015 Biblica, Inc. | CC BY-SA 4.0 |
 
 All Bible texts were downloaded from eBible.org. The software libraries are listed in [docs/architecture.md](docs/architecture.md), and the Bible licences in [docs/bible-versions.md](docs/bible-versions.md).

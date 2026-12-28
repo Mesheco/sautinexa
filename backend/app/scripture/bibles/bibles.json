@@ -32,6 +32,46 @@
     "source": "eBible.org, 1901 text, edition of 7 December 2026. The brackets around added words are left out."
   },
   {
+    "code": "YLT",
+    "name": "Young's Literal Translation",
+    "language": "en",
+    "file": "ylt.tsv",
+    "licence": "Public domain.",
+    "source": "eBible.org, edition of 20 October 2019. The brackets around added words are left out."
+  },
+  {
+    "code": "DBY",
+    "name": "Darby Translation",
+    "language": "en",
+    "file": "dby.tsv",
+    "licence": "Public domain.",
+    "source": "eBible.org, edition of 15 November 2019. The brackets around added words, and the stars, are left out."
+  },
+  {
+    "code": "RV",
+    "name": "Revised Version (1895)",
+    "language": "en",
+    "file": "rv.tsv",
+    "licence": "Public domain.",
+    "source": "eBible.org, edition of 25 December 2026, without the Apocrypha. The brackets around added words are left out."
+  },
+  {
+    "code": "WBS",
+    "name": "Webster Bible",
+    "language": "en",
+    "file": "wbs.tsv",
+    "licence": "Public domain.",
+    "source": "eBible.org, edition of 1 August 2024. The brackets around added words are left out."
+  },
+  {
+    "code": "FBV",
+    "name": "Free Bible Version",
+    "language": "en",
+    "file": "fbv.tsv",
+    "licence": "Free Bible Version, copyright © 2018 Dr. Jonathan Gallagher. Creative Commons Attribution-ShareAlike 4.0 (creativecommons.org/licenses/by-sa/4.0). The words are unchanged.",
+    "source": "eBible.org, edition of 25 December 2026."
+  },
+  {
     "code": "NENO",
     "name": "Neno: Bibilia Takatifu",
     "language": "sw",

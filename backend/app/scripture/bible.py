@@ -22,6 +22,10 @@ from app.speech.language import Language
 
 logger = logging.getLogger(__name__)
 
+# For reading and comparing. Listening does not search them for quotations, because the other
+# English Bibles have nearly the same words, and more of them would make it slower.
+READING_ONLY = ("YLT", "DBY", "RV", "WBS", "FBV")
+
 
 def load_bibles(engine: Engine, folder: Path) -> None:
     """Copies new or corrected Bibles from the folder into the database. Does nothing if they
@@ -127,7 +131,9 @@ class LibraryShelf:
         if self._library:
             return self._library.verses
         with Session(self._engine) as session:
-            query = select(BibleVerse.book, BibleVerse.chapter, func.max(BibleVerse.verse))
+            query = select(BibleVerse.book, BibleVerse.chapter, func.max(BibleVerse.verse)).where(
+                BibleVerse.translation.not_in(READING_ONLY)
+            )
             grouped = query.group_by(BibleVerse.book, BibleVerse.chapter)
             return {(book, chapter): last for book, chapter, last in session.execute(grouped)}
 
@@ -146,7 +152,10 @@ class LibraryShelf:
                                 BibleVerse.text,
                             )
                             .join(BibleTranslation)
-                            .where(BibleTranslation.language == language)
+                            .where(
+                                BibleTranslation.language == language,
+                                BibleTranslation.code.not_in(READING_ONLY),
+                            )
                         )
                         quotes[language] = QuoteFinder(
                             [
