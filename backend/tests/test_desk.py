@@ -159,6 +159,7 @@ def test_the_word_file_has_private_notes_only_when_asked(pastor, sermon):
     assert "He leads" in plain and "Visit one neighbour." in plain and "Yohana 3:16" in plain
     assert SECRET not in plain
     assert SECRET in words(f"{sermon}/file.docx?private_notes=true")
+    assert "Biblica, Inc." in plain  # its licence asks for the notice wherever the words go
 
 
 def test_sermons_stay_out_of_backups_and_survive_a_restore(

@@ -204,9 +204,10 @@ def write(
         blocks += [Block("heading", "Main message"), Block("text", sermon.message)]
     if sermon.passages:
         blocks.append(Block("heading", "Scripture"))
+    codes = church_bibles(session, church) if sermon.passages else []
     for label in sermon.passages:
         reference = understand(request, label)
-        for code in church_bibles(session, church):
+        for code in codes:
             text = study_text(session, code, reference)
             if text.verses:
                 blocks.append(Block("passage", f"{text.label} ({text.name})", "", text.language))
@@ -214,6 +215,8 @@ def write(
                 Block("verse", verse.text, str(verse.number), text.language)
                 for verse in text.verses
             ]
+    bibles = [session.get_one(BibleTranslation, code) for code in codes]
+    blocks += [Block("note", f"{bible.name}: {bible.licence}") for bible in bibles]
     if sermon.points:
         blocks.append(Block("heading", "Main points"))
         blocks += [Block("point", point) for point in sermon.points]
