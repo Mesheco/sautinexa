@@ -21,6 +21,10 @@
 | **Languages** | English and Kiswahili. Sheng as a first trial |
 | **Made with** | Python, FastAPI, SQLite, React, TypeScript, and speech models that run on the laptop |
 
+**Download:** [Windows installer, version 0.18.0](https://drive.google.com/file/d/1RivjeCHUiTaX7atjbURU56QmbAi7l_yJ/view?usp=sharing) · [Source code as a zip](https://drive.google.com/file/d/1vJdNxle8Jj8fiPwqVbKuGKvuJHWUKDLv/view?usp=sharing) · [This README as a PDF](https://drive.google.com/file/d/1LyKEJAtT2EzxjE6S4cMaOvBl_xJFUQA0/view?usp=sharing)
+
+*Unzip the installer and open it. Windows may warn you, because the program is not signed yet: choose **More info**, then **Run anyway**. The first setup needs internet.*
+
 **Our mission:** a church should not lose the knowledge, teaching and learning value of a sermon when the service ends.
 
 **Contents:** [Problem and solution](#the-problem-and-the-solution) · [Five areas](#one-sermon-five-connected-areas) · [Step by step](#what-works-today-step-by-step) · [Why SautiNexa?](#why-sautinexa) · [What is planned](#what-is-planned) · [The parts](#how-the-parts-work-together) · [Architecture](#architecture) · [Measurements](#what-we-measured) · [Privacy](#safety-and-privacy) · [Install](#run-it) · [Roadmap](#roadmap-and-pilot) · [Licences](#credits-and-licences)
@@ -332,7 +336,7 @@ The method and older results are in the [last phase report](docs/phase-9-report.
 
 ## Run it
 
-**To use it:** open the Windows installer and follow [docs/user-guide.md](docs/user-guide.md). You need 64-bit Windows 10 or 11, 8 GB of memory and about 2.5 GB of free space. The first start downloads about 775 MB of speech models, so it needs internet once.
+**To use it:** download the [Windows installer](https://drive.google.com/file/d/1RivjeCHUiTaX7atjbURU56QmbAi7l_yJ/view?usp=sharing), unzip it, open it, and follow [docs/user-guide.md](docs/user-guide.md). You need 64-bit Windows 10 or 11, 8 GB of memory and about 2.5 GB of free space. The first start downloads about 775 MB of speech models, so it needs internet once.
 
 **To work on the code**, with Python, Node.js and Git installed, open PowerShell in this folder:
 
