@@ -23,9 +23,9 @@ export function PhoneCodePage({ onDone }: { onDone: (session: Session) => void }
   if (scanned) return <p className="m-auto p-6 text-center text-muted">Connecting this phone…</p>;
   if (password) return <SignInPage onDone={onDone} onCancel={() => setPassword(false)} />;
   return (
-    <div className="pt-8">
+    <div className="py-4">
       {problem && (
-        <p role="alert" className="mx-auto max-w-md px-6 text-alert">
+        <p role="alert" className="px-6 text-alert">
           {problem}
         </p>
       )}

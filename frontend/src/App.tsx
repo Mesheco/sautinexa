@@ -1,4 +1,4 @@
-import { AudioLines, LogOut, Plus, Search, Settings } from "lucide-react";
+import { LogOut, Moon, Plus, Search, Settings, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   type Campus,
@@ -21,6 +21,8 @@ import { SettingsPage } from "./components/SettingsPage";
 import { StatusBar } from "./components/StatusBar";
 import { type Tab, Workspace } from "./components/Workspace";
 import { CloudNotice } from "./components/CloudNotice";
+import { Welcome, WelcomeCard } from "./components/Welcome";
+import { useLook } from "./look";
 import { SessionGate, useSession } from "./session";
 import { useHealth } from "./useHealth";
 import { useListening } from "./useListening";
@@ -43,7 +45,11 @@ function Message({ title, children }: { title: string; children: string }) {
 
 /** What to say while there is nothing to work with, or null when all is well. */
 function trouble(health: Health | null | undefined) {
-  if (health === undefined) return <p className="m-auto text-muted">Starting SautiNexa…</p>;
+  if (health === undefined) return (
+      <Welcome>
+        <p className="w-full text-center text-muted">Starting SautiNexa…</p>
+      </Welcome>
+    );
   if (health === null)
     return (
       <Message title="The backend is not running">
@@ -79,6 +85,7 @@ export default function App() {
 function Dashboard({ health }: { health: Health | null | undefined }) {
   const ready = health?.status === "ok";
   const session = useSession();
+  const { look, change } = useLook();
   // Kept here, so listening carries on even if the panels are redrawn.
   const listening = useListening();
   const busy = listening.phase !== "idle";
@@ -187,8 +194,8 @@ function Dashboard({ health }: { health: Health | null | undefined }) {
     if (loadError) return <Message title="Your records did not load">{loadError}</Message>;
     if (!churches) return <p className="m-auto text-muted">Loading churches…</p>;
 
-    if (adding === "church" || !church)
-      return (
+    if (adding === "church" || !church) {
+      const form = (
         <EntryForm
           key="church"
           title={church ? "Add a church" : "Set up your church"}
@@ -201,6 +208,13 @@ function Dashboard({ health }: { health: Health | null | undefined }) {
           <Field label="Town or city" name="location" required={false} />
         </EntryForm>
       );
+      if (church) return form;
+      return (
+        <Welcome>
+          <WelcomeCard>{form}</WelcomeCard>
+        </Welcome>
+      );
+    }
 
     if (!services) return <p className="m-auto text-muted">Loading services…</p>;
 
@@ -279,10 +293,14 @@ function Dashboard({ health }: { health: Health | null | undefined }) {
 
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh">
-      <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-2.5">
-        <p className="flex items-center gap-2 text-base font-semibold">
-          <AudioLines className="text-gold" size={20} aria-hidden /> SautiNexa
-        </p>
+      <header className="flex flex-wrap items-center gap-x-6 gap-y-2 on-navy border-b border-line bg-panel px-4 py-2 text-ink">
+        <img
+          src="/brand/name-on-dark.webp"
+          width={480}
+          height={131}
+          alt="SautiNexa"
+          className="h-11 w-auto"
+        />
         {ready && churches && church && (
           <div className="flex min-w-0 items-center gap-2">
             <select
@@ -319,9 +337,13 @@ function Dashboard({ health }: { health: Health | null | undefined }) {
             <Settings size={15} aria-hidden /> Settings
           </button>
         )}
+        <button className="button-quiet ml-auto" onClick={change}>
+          {look === "dark" ? <Sun size={15} aria-hidden /> : <Moon size={15} aria-hidden />}
+          <span className="max-sm:sr-only">{look === "dark" ? "Light screen" : "Dark screen"}</span>
+        </button>
         {ready && session.sign_in_on && (
           <button
-            className="button-quiet ml-auto"
+            className="button-quiet"
             disabled={busy}
             onClick={() =>
               signOut().then(session.update, (problem: Error) => setLoadError(problem.message))

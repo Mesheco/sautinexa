@@ -1,31 +1,84 @@
 @import "tailwindcss";
 
-/* Dark, low-glare colours, because operators usually sit in a dimmed room. */
+/*
+ * The look of SautiNexa, in one place.
+ *
+ * Brand colours never change. The colours below them say what something is for, and have a
+ * light and a dark value. Use those in the components, so that both looks keep working.
+ * Every text colour has a contrast of at least 4.5 to 1 on the surfaces it is used on.
+ */
 @theme {
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --color-booth: #0f1513;
-  --color-panel: #161e1b;
-  --color-raised: #1f2925;
-  --color-line: #2c3a34;
-  --color-ink: #e9eeea;
-  --color-muted: #9cada4;
-  --color-gold: #e3a93f;
-  --color-ok: #67c597;
-  --color-alert: #f08a74;
-  /* Light and calm, for learners who read the quiz in an ordinary room. */
-  --color-paper: #f7f6f1;
-  --color-text: #1c2a24;
-  --color-soft: #55645c;
-  --color-leaf: #1f6b4a;
-  --color-rust: #a8402a;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+
+  --color-navy: #101b33;
+  --color-deep: #172746;
+  --color-brass: #d6ad5b;
+  --color-brass-soft: #b9954d;
+  --color-ivory: #f8f6f0;
+  --color-slate: #64748b;
+
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --shadow-card: 0 1px 2px rgb(16 27 51 / 0.05), 0 4px 14px rgb(16 27 51 / 0.05);
+}
+
+@theme inline {
+  --color-booth: var(--page);
+  --color-panel: var(--card);
+  --color-raised: var(--lifted);
+  --color-line: var(--rule);
+  --color-ink: var(--words);
+  --color-muted: var(--words-quiet);
+  --color-gold: var(--words-gold);
+  --color-ok: var(--good);
+  --color-alert: var(--bad);
+  --color-action: var(--do);
+  --color-on-action: var(--on-do);
+}
+
+/* For the office, the classroom and a bright church. The welcome screen and the quiz always
+   use it. */
+:root,
+.on-paper {
+  color-scheme: light;
+  --page: #f8f6f0;
+  --card: #ffffff;
+  --lifted: #f1eee5;
+  --rule: #e0dccf;
+  --words: #101b33;
+  --words-quiet: #566479; /* slate grey, a little darker so that it reads well on ivory */
+  --words-gold: #7d5c17; /* warm gold, dark enough for words */
+  --good: #1d6b4c;
+  --bad: #a93625;
+  --do: #172746;
+  --on-do: #ffffff;
+}
+
+/* For an operator in a dimmed church. The navigation is always dark, so it uses this too. */
+:root[data-look="dark"],
+.on-navy {
+  color-scheme: dark;
+  --page: #101b33;
+  --card: #172746;
+  --lifted: #21345a;
+  --rule: #33466d;
+  --words: #f8f6f0;
+  --words-quiet: #aab6c9;
+  --words-gold: #d6ad5b;
+  --good: #6fcf9f;
+  --bad: #f79a88;
+  --do: #d6ad5b;
+  --on-do: #101b33;
 }
 
 @layer base {
-  html {
-    color-scheme: dark;
-  }
   body {
-    @apply bg-booth text-ink font-sans text-sm antialiased;
+    @apply bg-booth font-sans text-sm text-ink antialiased;
+  }
+  h1,
+  h2 {
+    @apply font-display;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-gold;
@@ -40,16 +93,23 @@
     animation: slide-in 0.25s ease-out;
   }
   .field {
-    @apply w-full rounded-md border border-muted/50 bg-booth px-3 py-2 text-ink;
+    @apply w-full rounded-md border border-muted/60 bg-booth px-3 py-2 text-ink;
   }
   .button-primary {
-    @apply rounded-md bg-gold px-4 py-2 font-semibold text-booth hover:brightness-110 disabled:opacity-60;
+    @apply rounded-md bg-action px-4 py-2 font-semibold text-on-action hover:brightness-110 disabled:opacity-60;
   }
   .button-quiet {
     @apply inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-ink enabled:hover:bg-raised disabled:opacity-60;
   }
   .button-stop {
-    @apply inline-flex items-center gap-1.5 rounded-md bg-alert px-4 py-1.5 font-semibold text-booth hover:brightness-110 disabled:opacity-60;
+    @apply inline-flex items-center gap-1.5 rounded-md bg-alert px-4 py-1.5 font-semibold text-panel hover:brightness-110 disabled:opacity-60;
+  }
+  /* Morning light behind the Word: only on the welcome screen. */
+  .dawn {
+    background:
+      radial-gradient(60rem 32rem at 50% 108%, rgb(214 173 91 / 0.34), transparent 70%),
+      radial-gradient(28rem 16rem at 50% 104%, rgb(255 236 190 / 0.75), transparent 70%),
+      var(--color-ivory);
   }
   .level {
     @apply appearance-none h-2 w-32 overflow-hidden rounded-full border-0 bg-line;

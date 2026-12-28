@@ -14,7 +14,7 @@ export function Panel({ title, small, action, children }: Props) {
   return (
     <section
       aria-label={title}
-      className={`flex flex-col rounded-lg border border-line bg-panel ${small ? "shrink-0" : "min-h-56 flex-1"}`}
+      className={`flex flex-col rounded-lg border border-line bg-panel shadow-card ${small ? "shrink-0" : "min-h-56 flex-1"}`}
     >
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2">
         <h2 className="py-1 font-semibold">{title}</h2>

@@ -54,7 +54,7 @@ export function ProjectorPage({ churchId, obs }: { churchId: string; obs: boolea
           className="absolute inset-0 flex items-start justify-center p-4"
           onClick={() => document.documentElement.requestFullscreen().catch(() => undefined)}
         >
-          <span className="rounded-md bg-gold px-4 py-2 text-base font-semibold text-booth shadow-lg">
+          <span className="rounded-md bg-brass px-4 py-2 text-base font-semibold text-navy shadow-lg">
             {connected
               ? "Move this window to the projector screen, then click here to fill it"
               : "Waiting for SautiNexa…"}

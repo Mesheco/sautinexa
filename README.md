@@ -1,8 +1,12 @@
+<p align="center">
+  <img src="branding/sautinexa-logo.png" width="620" alt="SautiNexa. Where the Word Meets Intelligence.">
+</p>
+
 # SautiNexa
 
 ### The Intelligent Church Communication, Sermon Research and Learning Platform
 
-> **From sermon preparation to live ministry, from preserved knowledge to measurable learning.**
+> **Where the Word Meets Intelligence.**
 
 **SautiNexa listens to a sermon in Kiswahili or English, finds the Bible verse that the preacher names, and presents it on the church screen after a person approves it.** After the service, the same sermon becomes a searchable record, and then a lesson with a quiz.
 
@@ -10,7 +14,7 @@
 
 | | |
 | --- | --- |
-| **Version** | 0.15.1, December 2026 |
+| **Version** | 0.16.0, December 2026 |
 | **Status** | A working prototype. It has not been used in a real church service or class yet |
 | **Runs on** | 64-bit Windows 10 or 11, 8 GB of memory, no graphics card |
 | **Internet** | Needed once, for the first setup. After that, listening, presenting, records and lessons work offline |
@@ -78,6 +82,10 @@ No independent person has checked any feature yet.
 
 ## What works today, step by step
 
+SautiNexa opens with a welcome screen. The working screens can be light, or dark for a dimmed church.
+
+![The welcome screen, with the SautiNexa logo and the sign-in form](docs/images/welcome.png)
+
 ![Six steps: the preacher speaks, SautiNexa writes the words, finds and checks the verse, a person approves it, the church sees it, and SautiNexa keeps a record](docs/images/working-flow.png)
 
 This is a working program, not a design. The pictures of steps 1 to 6 are real screens from version 0.14.0, and those of step 7 are from 0.15.0. For the first ones, computer voices spoke a short sermon. With real speakers, Kiswahili still has more mistakes than English, as [What we measured](#what-we-measured) shows.
@@ -120,7 +128,7 @@ Press **Lesson and quiz**, then **Make a lesson**. SautiNexa copies the title, k
 
 Each learner does the quiz before the lesson, and again after it, on the same laptop. They write a nickname, never a full name, and can change between Kiswahili and English at any moment.
 
-<img src="docs/images/step-8-quiz.png" width="560" alt="A quiz question in Kiswahili: which word is missing from John 3:16">
+<img src="docs/images/step-8-quiz.png" width="560" alt="A quiz question in Kiswahili: which word is missing from James 1:5">
 
 The teacher then sees what changed, for each learner and each question. *The two learners in this picture are made up, and a script pressed their answers. No real class has used it yet.*
 
@@ -251,7 +259,7 @@ All of these are people or computer voices reading aloud, not preaching. **Sauti
 | Kiswahili, 102 recordings of other speakers | 0.13.0 | About 18 wrong words in 100. The same recordings gave about 28 before |
 | Bible passages in 58 Kiswahili sentences, computer voice | 0.13.0 | 38 found, 4 wrong suggestions |
 | Time until words appeared, English, the founder's laptop | 0.11.0 | About 5 seconds |
-| Automatic tests, on Linux | 0.15.1 | 555 backend and 66 dashboard tests passed. 2 were skipped |
+| Automatic tests, on Linux | 0.16.0 | 555 backend and 66 dashboard tests passed. 2 were skipped |
 
 The founder's earlier Kiswahili readings had 30 and 24 wrong words on 0.11.0, and 23 on 0.12.0. English is ahead, and Kiswahili is still improving. A church can repeat these tests with its own voices, on the **Check accuracy** page.
 
@@ -319,8 +327,8 @@ More help is in [docs/user-guide.md](docs/user-guide.md). A plan for showing Sau
 
 | When | What |
 | --- | --- |
-| **Current release, 0.15.1** | Live service, presentation, sermon record, lesson and quiz |
-| **Immediate priorities** | Confirm 0.15.1 on Windows. Try a real projector and OBS. Encrypt backups. Permissions for each role |
+| **Current release, 0.16.0** | Live service, presentation, sermon record, lesson and quiz |
+| **Immediate priorities** | Confirm 0.16.0 on Windows. Try a real projector and OBS. Encrypt backups. Permissions for each role |
 | **Next release** | Pastor's Desk: sermon editor, private notes, approval, planned verses in the live service |
 | **After that** | Kiswahili tests with more Kenyan voices. Cross-references. Ask SautiNexa. Fairer quizzes before and after |
 | **Later** | Congregation Connect, licence keys, M-Pesa, Sheng and other languages |

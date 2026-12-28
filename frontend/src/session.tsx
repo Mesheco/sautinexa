@@ -2,6 +2,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useS
 import { getSession, type Level, LEVELS, type Session, SIGNED_OUT } from "./api";
 import { PhoneCodePage } from "./components/PhoneCodePage";
 import { SignInPage } from "./components/SignInPage";
+import { Welcome, WelcomeCard } from "./components/Welcome";
 
 const TRY_AGAIN_MS = 3000;
 
@@ -73,7 +74,11 @@ export function SessionGate({ phone, waiting, children }: Props) {
   if (!session.signed_in)
     return (
       <main className="flex min-h-dvh flex-col">
-        {phone ? <PhoneCodePage onDone={setSession} /> : <SignInPage onDone={setSession} />}
+        <Welcome>
+          <WelcomeCard>
+            {phone ? <PhoneCodePage onDone={setSession} /> : <SignInPage onDone={setSession} />}
+          </WelcomeCard>
+        </Welcome>
       </main>
     );
 

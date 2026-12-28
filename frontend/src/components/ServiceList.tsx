@@ -21,7 +21,7 @@ interface Props {
 
 export function ServiceList({ services, campuses, selectedId, locked, onSelect, onAdd }: Props) {
   return (
-    <nav aria-label="Services" className="flex flex-col border-line max-lg:border-b lg:border-r">
+    <nav aria-label="Services" className="flex flex-col on-navy border-line bg-booth text-ink max-lg:border-b lg:border-r">
       <div className="flex items-center justify-between px-4 py-3">
         <h2 className="font-semibold">Services</h2>
         <button className="button-quiet" disabled={locked} onClick={onAdd}>
@@ -35,7 +35,7 @@ export function ServiceList({ services, campuses, selectedId, locked, onSelect, 
               onClick={() => onSelect(service.id)}
               disabled={locked}
               aria-current={service.id === selectedId}
-              className="w-full rounded-md px-3 py-2.5 text-left enabled:hover:bg-raised disabled:not-aria-current:opacity-60 aria-current:bg-raised aria-current:inset-ring aria-current:inset-ring-gold"
+              className="w-full rounded-md px-3.5 py-2.5 text-left enabled:hover:bg-raised disabled:not-aria-current:opacity-60 aria-current:bg-raised aria-current:shadow-[inset_3px_0_0_var(--color-brass)]"
             >
               <span className="block font-medium wrap-anywhere">{service.name}</span>
               <time dateTime={service.starts_at} className="text-muted tabular-nums">

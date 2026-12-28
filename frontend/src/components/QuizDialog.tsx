@@ -62,7 +62,7 @@ const inLanguage = <T,>(texts: Partial<Record<Language, T>>, language: Language)
 };
 
 const BIG_BUTTON =
-  "rounded-lg bg-leaf px-6 py-3 text-lg font-semibold text-white hover:brightness-110 disabled:opacity-50";
+  "rounded-lg bg-deep px-6 py-3 text-lg font-semibold text-white hover:brightness-110 disabled:opacity-50";
 
 /** The quiz, for a learner at this computer. It covers the dashboard, light and in large letters. */
 export function QuizDialog({ service, onClose }: { service: Service; onClose: () => void }) {
@@ -132,24 +132,24 @@ export function QuizDialog({ service, onClose }: { service: Service; onClose: ()
               const right = answers[one.id] === one.answer;
               const Icon = right ? CheckCircle2 : XCircle;
               return (
-                <li key={one.id} className="rounded-lg border border-soft/30 bg-white p-4">
+                <li key={one.id} className="rounded-lg border border-slate/30 bg-panel p-4">
                   <p lang={shown} className="font-semibold">
                     {index + 1}. {text.question}
                   </p>
                   <p
                     lang={shown}
-                    className={`mt-1 flex items-center gap-2 ${right ? "text-leaf" : "text-rust"}`}
+                    className={`mt-1 flex items-center gap-2 ${right ? "text-ok" : "text-alert"}`}
                   >
                     <Icon size={18} className="shrink-0" aria-hidden />
                     {say.yours}: {text.options[answers[one.id]]}
                   </p>
                   {!right && (
-                    <p lang={shown} className="mt-1 font-medium text-leaf">
+                    <p lang={shown} className="mt-1 font-medium text-ok">
                       {say.right}: {text.options[one.answer]}
                     </p>
                   )}
                   {text.explanation && (
-                    <p lang={shown} className="mt-2 leading-relaxed text-soft">
+                    <p lang={shown} className="mt-2 leading-relaxed text-muted">
                       {text.explanation}
                       {text.reference && ` (${text.reference}, ${text.bible})`}
                     </p>
@@ -163,7 +163,7 @@ export function QuizDialog({ service, onClose }: { service: Service; onClose: ()
               {say.another}
             </button>
             <button
-              className="rounded-lg border border-soft/50 px-6 py-3 text-lg"
+              className="rounded-lg border border-slate/50 px-6 py-3 text-lg"
               onClick={onClose}
             >
               {say.close}
@@ -178,9 +178,9 @@ export function QuizDialog({ service, onClose }: { service: Service; onClose: ()
       return (
         <form key={question.id} onSubmit={next} className="space-y-6">
           <div>
-            <p className="text-soft">{say.progress(place + 1, quiz.questions.length)}</p>
+            <p className="text-muted">{say.progress(place + 1, quiz.questions.length)}</p>
             <progress
-              className="mt-2 h-2 w-full appearance-none overflow-hidden rounded-full bg-soft/20 [&::-webkit-progress-bar]:bg-soft/20 [&::-webkit-progress-value]:bg-leaf"
+              className="mt-2 h-2 w-full appearance-none overflow-hidden rounded-full bg-slate/20 [&::-webkit-progress-bar]:bg-slate/20 [&::-webkit-progress-value]:bg-deep"
               aria-label={say.progress(place + 1, quiz.questions.length)}
               max={quiz.questions.length}
               value={place + 1}
@@ -190,7 +190,7 @@ export function QuizDialog({ service, onClose }: { service: Service; onClose: ()
             <legend className="mb-4 w-full">
               <span className="block text-2xl font-semibold">{text.question}</span>
               {text.quote && (
-                <span className="mt-3 block border-l-4 border-leaf pl-4 text-xl leading-relaxed">
+                <span className="mt-3 block border-l-4 border-deep pl-4 text-xl leading-relaxed">
                   {text.quote}
                 </span>
               )}
@@ -198,12 +198,12 @@ export function QuizDialog({ service, onClose }: { service: Service; onClose: ()
             {text.options.map((option, index) => (
               <label
                 key={index}
-                className="flex cursor-pointer items-center gap-3 rounded-lg border-2 border-soft/30 bg-white px-4 py-3 text-lg has-checked:border-leaf has-checked:bg-leaf/10 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-leaf"
+                className="flex cursor-pointer items-center gap-3 rounded-lg border-2 border-slate/30 bg-panel px-4 py-3 text-lg has-checked:border-deep has-checked:bg-deep/10 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-deep"
               >
                 <input
                   type="radio"
                   name="answer"
-                  className="size-5 accent-leaf"
+                  className="size-5 accent-deep"
                   checked={answers[question.id] === index}
                   onChange={() => setAnswers({ ...answers, [question.id]: index })}
                 />
@@ -227,7 +227,7 @@ export function QuizDialog({ service, onClose }: { service: Service; onClose: ()
               key={one}
               type="button"
               aria-pressed={stage === one}
-              className="rounded-lg border-2 border-soft/30 bg-white px-4 py-4 text-lg font-medium aria-pressed:border-leaf aria-pressed:bg-leaf/10"
+              className="rounded-lg border-2 border-slate/30 bg-panel px-4 py-4 text-lg font-medium aria-pressed:border-deep aria-pressed:bg-deep/10"
               onClick={() => {
                 setStage(one);
                 setNickname("");
@@ -248,7 +248,7 @@ export function QuizDialog({ service, onClose }: { service: Service; onClose: ()
               </span>
               {stage === "before" ? (
                 <input
-                  className="w-full rounded-lg border-2 border-soft/40 bg-white px-4 py-3 text-lg"
+                  className="w-full rounded-lg border-2 border-slate/40 bg-panel px-4 py-3 text-lg"
                   maxLength={30}
                   autoComplete="off"
                   required
@@ -260,7 +260,7 @@ export function QuizDialog({ service, onClose }: { service: Service; onClose: ()
                 />
               ) : (
                 <select
-                  className="w-full rounded-lg border-2 border-soft/40 bg-white px-4 py-3 text-lg"
+                  className="w-full rounded-lg border-2 border-slate/40 bg-panel px-4 py-3 text-lg"
                   required
                   value={nickname}
                   onChange={(event) => setNickname(event.target.value)}
@@ -271,10 +271,10 @@ export function QuizDialog({ service, onClose }: { service: Service; onClose: ()
                   ))}
                 </select>
               )}
-              {stage === "before" && <span className="mt-1 block text-soft">{say.hint}</span>}
+              {stage === "before" && <span className="mt-1 block text-muted">{say.hint}</span>}
             </label>
             {warning && (
-              <p role="alert" className="font-medium text-rust">
+              <p role="alert" className="font-medium text-alert">
                 {say.taken}
               </p>
             )}
@@ -289,7 +289,7 @@ export function QuizDialog({ service, onClose }: { service: Service; onClose: ()
     <dialog
       ref={dialog}
       aria-label="Quiz"
-      className="m-0 h-dvh max-h-none w-dvw max-w-none overflow-y-auto bg-paper text-text scheme-light"
+      className="m-0 h-dvh max-h-none w-dvw max-w-none overflow-y-auto on-paper bg-booth text-ink"
       // Escape would lose a learner's answers.
       onCancel={(event) => event.preventDefault()}
     >
@@ -302,7 +302,7 @@ export function QuizDialog({ service, onClose }: { service: Service; onClose: ()
                 type="button"
                 lang={code}
                 aria-pressed={language === code}
-                className="rounded-md px-3 py-1.5 text-soft aria-pressed:bg-leaf/15 aria-pressed:font-semibold aria-pressed:text-leaf"
+                className="rounded-md px-3 py-1.5 text-muted aria-pressed:bg-deep/15 aria-pressed:font-semibold aria-pressed:text-deep"
                 onClick={() => setLanguage(code)}
               >
                 {code === "sw" ? "Kiswahili" : "English"}
@@ -310,7 +310,7 @@ export function QuizDialog({ service, onClose }: { service: Service; onClose: ()
             ))}
           </div>
           <button
-            className="ml-auto inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-soft hover:text-text"
+            className="ml-auto inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-muted hover:text-ink"
             onClick={() => {
               const lost = place >= 0 && !result;
               if (!lost || window.confirm("Close the quiz? These answers will be lost.")) onClose();
@@ -320,7 +320,7 @@ export function QuizDialog({ service, onClose }: { service: Service; onClose: ()
           </button>
         </div>
         {problem && (
-          <p role="alert" className="mb-4 font-medium text-rust">
+          <p role="alert" className="mb-4 font-medium text-alert">
             {problem}
           </p>
         )}

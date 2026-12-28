@@ -62,7 +62,7 @@ export function Workspace({
             <button
               key={name}
               aria-pressed={tab === name}
-              className="rounded-md px-3 py-1.5 text-muted hover:text-ink aria-pressed:bg-raised aria-pressed:font-medium aria-pressed:text-ink"
+              className="border-b-2 border-transparent px-3 py-1.5 text-muted hover:text-ink aria-pressed:border-brass aria-pressed:font-medium aria-pressed:text-ink"
               onClick={() => onTab(name)}
             >
               {TABS[name]}

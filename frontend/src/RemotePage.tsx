@@ -61,7 +61,7 @@ export function RemotePage() {
 
   return (
     <div className="mx-auto flex h-dvh max-w-xl flex-col text-base">
-      <header className="flex items-center gap-3 border-b border-line bg-panel px-4 py-2">
+      <header className="flex items-center gap-3 on-navy border-b border-line bg-panel px-4 py-2 text-ink">
         <Smartphone className="shrink-0 text-gold" size={18} aria-hidden />
         {churches && churches.length > 1 ? (
           <select
