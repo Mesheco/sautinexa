@@ -6,7 +6,7 @@ A word that is not in the list can still be written, when the sound is clear eno
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from functools import lru_cache
 from pathlib import Path
 
@@ -44,6 +44,9 @@ WHEN = ["", *"na li ta me ka ki nge ngali ja si".split()]
 WHOM = ["", *"ni ku mw m wa tu i u ya li ki vi zi ji".split()]
 VERB_STARTS = {who + when + whom for who in WHO for when in WHEN for whom in WHOM}
 COMMON = 10  # how often "kusamehe" was counted, before "samehe" is taken for a stem
+
+SHENG_COUNT = 20  # as if each Sheng word had been counted this often
+SHENG_WORD = -10.0  # its likelihood, as a logarithm. That is like a fairly common word
 
 Moment = list[tuple[int, float]]  # letters with their likelihood, the best first
 
@@ -117,6 +120,30 @@ class WordList:
         return math.log((count + kinds * alone) / (times + kinds))
 
 
+class WithSheng:
+    """The Kiswahili word list with the words of sheng.json added.
+
+    We have no recordings or counted texts of Sheng, so all its words are taken as equally likely.
+    """
+
+    def __init__(self, words: WordList, sheng: Collection[str]) -> None:
+        self._words = words
+        self._sheng = sheng
+
+    def __contains__(self, word: str) -> bool:
+        return word in self._sheng or word in self._words
+
+    def count(self, word: str) -> int:
+        return max(self._words.count(word), SHENG_COUNT if word in self._sheng else 0)
+
+    def is_verb(self, word: str) -> bool:
+        return self._words.is_verb(word)
+
+    def likelihood(self, before: str, word: str) -> float:
+        known = self._words.likelihood(before, word)
+        return max(known, SHENG_WORD) if simple(word) in self._sheng else known
+
+
 def simple(word: str) -> str:
     return "".join(letter for letter in word.lower() if letter.isalnum())
 
@@ -134,7 +161,7 @@ def likely_letters(scores: np.ndarray, nothing: Sequence[int]) -> list[Moment]:
     return moments
 
 
-def spell(moments: list[Moment], letters: Sequence[str], words: WordList) -> str:
+def spell(moments: list[Moment], letters: Sequence[str], words: WordList | WithSheng) -> str:
     """Follows the most likely spellings from the first moment to the last."""
 
     def value(text: str) -> float:
@@ -200,7 +227,7 @@ def alike(word: str) -> set[str]:
     return found - {word}
 
 
-def mend(text: str, words: WordList) -> str:
+def mend(text: str, words: WordList | WithSheng) -> str:
     """Replaces words that do not exist by a real word that sounds nearly the same.
 
     Names and other words that are like no real word stay as they were heard.

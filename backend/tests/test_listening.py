@@ -46,6 +46,18 @@ def test_speech_is_shown_live_and_saved(client, service):
     assert client.get(f"{service}/transcript").json() == shown
 
 
+def test_sheng_words_are_explained_only_when_they_were_expected(client, service, speech):
+    for choice, explained in (("auto", []), ("sheng", ["wasee"])):
+        speech.texts = iter(["Karibuni wasee."])
+        with listen(client, service, choice) as socket:
+            socket.receive_json()
+            socket.send_bytes(SPEECH)
+            socket.send_text("stop")
+            read_until_closed(socket)
+        line = client.get(f"{service}/transcript").json()[-1]
+        assert [one["word"] for one in line["sheng"]] == explained
+
+
 @pytest.mark.parametrize(
     ("pause", "language", "expected"),
     [
@@ -144,7 +156,12 @@ def test_blank_results_are_not_saved(client, service, speech):
 
 def test_missing_models_are_explained_and_do_not_block_the_next_try(client, service, speech):
     speech.missing = True
-    assert client.get("/api/speech").json() == {"auto": False, "en": False, "sw": False}
+    assert client.get("/api/speech").json() == {
+        "auto": False,
+        "en": False,
+        "sw": False,
+        "sheng": False,
+    }
     for _ in range(2):
         with listen(client, service) as socket:
             assert "not installed" in socket.receive_json()["message"]

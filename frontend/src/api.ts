@@ -87,8 +87,8 @@ export interface Health {
 
 export type Language = "en" | "sw";
 
-/** What the operator can choose. "auto" finds the language of each line. */
-export type Listen = "auto" | Language;
+/** What the operator can choose. "auto" finds the language of each line, and "sheng" also expects Sheng. */
+export type Listen = "auto" | Language | "sheng";
 
 /** Which choices have their speech models installed. */
 export type SpeechStatus = Record<Listen, boolean>;
@@ -102,6 +102,8 @@ export interface TranscriptLine {
   text: string;
   /** What SautiNexa first wrote, when a person corrected the line. */
   heard: string | null;
+  /** Meanings of the Sheng words, when the operator chose to listen for Sheng. */
+  sheng: { word: string; sw: string; en: string }[];
 }
 
 /** A text to read aloud. */

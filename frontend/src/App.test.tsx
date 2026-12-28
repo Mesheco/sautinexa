@@ -87,7 +87,7 @@ async function fakeFetch(url: string, options?: RequestInit): Promise<Response> 
 
   if (url.startsWith("/api/session") || /\/(people|phones|network|access-events|campuses)/.test(url))
     return access(url, options?.method ?? "GET", data);
-  if (url === "/api/speech") return reply({ auto: modelsInstalled, en: modelsInstalled, sw: modelsInstalled });
+  if (url === "/api/speech") return reply({ auto: modelsInstalled, en: modelsInstalled, sw: modelsInstalled, sheng: modelsInstalled });
   if (url.includes("/cloud")) {
     if (options?.method && options.method !== "GET") cloudCalls.push({ url, data });
     if (url.endsWith("/set-up")) {
@@ -326,6 +326,7 @@ const line = (id: string, text: string): TranscriptLine => ({
   language_confidence: null,
   text,
   heard: null,
+  sheng: [],
 });
 
 const closeMicrophone = vi.fn();
@@ -620,6 +621,18 @@ test("the language is found automatically unless the operator chooses one", asyn
 
   expect(screen.getByTitle("Kiswahili").textContent).toBe("SW");
   expect(screen.getByTitle("Probably English, but not certain").textContent).toBe("EN?");
+});
+
+test("Sheng words are shown with their meaning when the operator expects Sheng", async () => {
+  const user = await openService();
+  await user.selectOptions(screen.getByLabelText("Spoken language"), "sheng");
+  await startListening(user);
+  const socket = FakeSocket.latest;
+  expect(socket.url).toContain("listen?language=sheng");
+  socket.says({ type: "ready" });
+  const sheng = [{ word: "wasee", sw: "watu", en: "people, guys" }];
+  socket.says({ type: "line", line: { ...line("l1", "Karibuni wasee."), language: "sw", sheng } });
+  expect(screen.getByText("Sheng: wasee = watu (people, guys)")).toBeTruthy();
 });
 
 test("a saved line and a live line can be deleted, after a second click", async () => {

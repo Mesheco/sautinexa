@@ -152,7 +152,7 @@ class AudioSession(Base):
     service_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("services.id", ondelete="RESTRICT"), index=True
     )
-    language: Mapped[str] = mapped_column(String(8))  # "en", "sw", or "auto" to detect it
+    language: Mapped[str] = mapped_column(String(8))  # "en", "sw", "auto" or "sheng"
     # Which model wrote the text, so results from different models can be compared later.
     model: Mapped[str] = mapped_column(String(80))
     started_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)

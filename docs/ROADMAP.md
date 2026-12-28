@@ -13,9 +13,9 @@ This is a proposal of 28 December 2026. The order can change after the first pil
 | **7. Congregation Connect** | Phones join with a QR code and see approved content | Large | Phase 1 |
 | **8. Business** | Licence keys, M-Pesa, support | Large | A church that wants to pay |
 
-**Sheng (planned).** Sheng mixes Kiswahili, English and other languages, and young people use it. SautiNexa
-has not been tested with it. The first steps are a list of Sheng words that auto-correct must leave alone, and
-50 short recordings from people who agree. A speech model comes only after that test.
+**Sheng (first trial in 0.18.0).** Sheng mixes Kiswahili, English and other languages, and young people use it. The
+trial keeps 60 common words and shows their meaning. It was tested only with a computer voice. Next come a check of
+the list by Sheng speakers, and 50 short recordings from people who agree. A speech model comes only after that test.
 
 **Why this order**
 

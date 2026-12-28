@@ -15,7 +15,8 @@ import numpy as np
 from app.config import HOW_TO_REPAIR, Settings
 from app.speech.language import Language, Listen, Word, evidence, find_languages
 from app.speech.models import ENGLISH_MODEL, KISWAHILI_MODEL, VOICE_DETECTOR
-from app.speech.spelling import Moment, WordList, likely_letters, mend, spell
+from app.speech.sheng import sheng_words
+from app.speech.spelling import Moment, WithSheng, WordList, likely_letters, mend, spell
 from app.speech.writing import Writer
 
 logger = logging.getLogger(__name__)
@@ -160,6 +161,11 @@ def clean(text: str) -> str:
     return " ".join(NOT_SPEECH.sub(" ", text).split())
 
 
+def spoken(listen: Listen) -> tuple[Language, ...]:
+    """The languages whose models are needed."""
+    return ("en", "sw") if listen in ("auto", "sheng") else (listen,)
+
+
 def load_library() -> Any:
     # Loaded only when needed, so the rest of SautiNexa works even if this library does not.
     try:
@@ -283,6 +289,7 @@ class KiswahiliModel:
         lines = (folder / "tokens.txt").read_text(encoding="utf-8").split("\n")
         self.letters = [line.rpartition(" ")[0] or " " for line in lines if line]
         self.words = WordList()
+        self.words_with_sheng = WithSheng(self.words, sheng_words())
         self.writer = Writer()
 
     def hear(self, samples: np.ndarray) -> list[Moment]:
@@ -322,17 +329,16 @@ class SpeechEngine:
             self._recognisers.clear()
 
     def model_name(self, listen: Listen) -> str:
-        languages = ("en", "sw") if listen == "auto" else (listen,)
+        languages = spoken(listen)
         return "+".join(self._models[language].name for language in languages)
 
     def installed(self, listen: Listen) -> bool:
         # English also needs the Kiswahili model, to check text that does not look English.
-        spoken = self._models["en" if listen == "auto" else listen]
-        needed = {VOICE_DETECTOR, spoken, KISWAHILI_MODEL}
+        needed = {VOICE_DETECTOR, self._models[spoken(listen)[0]], KISWAHILI_MODEL}
         return all(model.installed(self._models_dir) for model in needed)
 
     def load(self, listen: Listen) -> None:
-        for language in ("en", "sw") if listen == "auto" else (listen,):
+        for language in spoken(listen):
             self._load(language)
 
     def _load(self, language: Language) -> None:
@@ -381,8 +387,8 @@ class SpeechEngine:
         self, samples: np.ndarray, listen: Listen, previous: Language | None = None
     ) -> Heard:
         """Pass the language of the line before as previous. It helps with very short phrases."""
-        if listen == "auto":
-            return self._transcribe_either(samples, previous)
+        if listen in ("auto", "sheng"):
+            return self._transcribe_either(samples, previous, sheng=listen == "sheng")
         if listen == "sw":
             heard = self._hear_letters(samples)
             if not readable(heard.text):
@@ -398,12 +404,14 @@ class SpeechEngine:
             return Heard(left_out=True)
         return one_line(text, "en")
 
-    def _transcribe_either(self, samples: np.ndarray, previous: Language | None) -> Heard:
+    def _transcribe_either(
+        self, samples: np.ndarray, previous: Language | None, sheng: bool = False
+    ) -> Heard:
         """The Kiswahili model listens to everything, and the English model writes its parts."""
         heard = self._hear_letters(samples)
         if not readable(heard.text):
             return Heard(left_out=bool(heard.text))
-        spans = find_languages(heard.words, previous)
+        spans = find_languages(heard.words, previous, sheng_words() if sheng else ())
         # Cut halfway between the last word in one language and the first in the next.
         cuts = [
             int((before.words[-1].end + after.words[0].start) / 2 * SAMPLE_RATE)
@@ -426,7 +434,7 @@ class SpeechEngine:
                 if len(plain(english).split()) >= len(span.words) / 2:
                     text = english
             elif span.language == "sw":
-                text = self._real_words(heard.moments[moment(start) : moment(end)], text)
+                text = self._real_words(heard.moments[moment(start) : moment(end)], text, sheng)
             if readable(text):
                 lines.append(Line(text, span.language, start, end, span.confidence))
         return Heard(tuple(lines), left_out=not lines)
@@ -435,12 +443,13 @@ class SpeechEngine:
         text = clean(self._decode(louder(samples), "en").text)
         return text if plain(text) else ""
 
-    def _real_words(self, moments: list[Moment], heard: str) -> str:
+    def _real_words(self, moments: list[Moment], heard: str, sheng: bool = False) -> str:
         """What was heard, with real Kiswahili words where possible, and with punctuation."""
         if not moments:
             return heard  # the words cannot be checked on this computer
         model = self._recognisers["sw"]
-        text = mend(spell(moments, model.letters, model.words), model.words)
+        words = model.words_with_sheng if sheng else model.words
+        text = mend(spell(moments, model.letters, words), words)
         return model.writer.write(text if readable(text) else heard)
 
     def join(self, before: str, after: str) -> tuple[str, str]:

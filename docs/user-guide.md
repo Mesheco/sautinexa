@@ -3,7 +3,7 @@
 SautiNexa will listen to a live sermon, find the Bible references, and let an operator approve
 each verse before it is projected.
 
-This is version 0.17.0. You can set up churches and services, listen to a microphone or mixer, and
+This is version 0.18.0. You can set up churches and services, listen to a microphone or mixer, and
 read and save a live transcript in English and Kiswahili. It finds the Bible passages that the
 speaker names or quotes, shows their exact text for you to approve, and projects what you choose.
 Afterwards, it keeps a record of each sermon, which you can search and save as a Word or PDF file.
@@ -18,7 +18,7 @@ You need Windows 10 or 11 with 64 bits, about 2.5 GB of free space, and 8 GB of 
 programs, and no commands.
 
 1. If SautiNexa is running, close its black window.
-2. Open `SautiNexa-Setup-0.17.0.exe`. Windows may say "Windows protected your PC", because the installer
+2. Open `SautiNexa-Setup-0.18.0.exe`. Windows may say "Windows protected your PC", because the installer
    has no paid certificate yet. If you got the file from us, press **More info**, then **Run anyway**.
 3. Press **Install**, then **Finish**. A black window opens, and then the dashboard in your browser.
 
@@ -67,6 +67,10 @@ transcribed, and get the speaker's agreement.
 **For fewer wrong words,** put the microphone within about 30 cm of the speaker, or connect the
 church mixer with a cable. A laptop's own microphone also hears the room, its echo and the fan. If the
 whole service is in one language, choose that language instead of Automatic.
+
+**Sheng (trial).** Choose **Automatic with Sheng (trial)** if the speaker uses Sheng. SautiNexa then also expects
+about 60 common Sheng words, such as *msee* and *poa*, and shows their meaning under the line. It misses many other
+Sheng words, so check the lines. The list is in `backend/app/speech/sheng.json`, and a Sheng speaker can add to it.
 
 ## Approve scripture
 

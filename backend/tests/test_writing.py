@@ -2,7 +2,8 @@ import numpy as np
 import pytest
 
 from app.speech.marks import MarksModel
-from app.speech.spelling import UNKNOWN_WORD, WordList, likely_letters, mend, spell
+from app.speech.sheng import explain, meanings, sheng_words
+from app.speech.spelling import UNKNOWN_WORD, WithSheng, WordList, likely_letters, mend, spell
 from app.speech.writing import Writer, clues
 
 LETTERS = ["", "", "", "", " ", *"abcdefghijklmnopqrstuvwxyz"]
@@ -155,3 +156,22 @@ def test_long_text_gets_one_mark_for_each_word():
 
 def test_clues_at_the_edges():
     assert clues(["moja"], 0, 1)[:4] == ["amoja", "b", "c", "d"]
+
+
+def test_sheng_words_are_kept_only_when_they_are_expected(words):
+    with_sheng = WithSheng(words, sheng_words())
+    assert mend("mambo yako poa wasee", with_sheng) == "mambo yako poa wasee"
+    unsure = ("kila msee", {8: "a"})  # "msea" is not a word either
+    assert spelled(with_sheng, *unsure) == "kila msee"
+    # Ordinary Kiswahili stays the same.
+    assert mend("imani ni kama mbegu", with_sheng) == "imani ni kama mbegu"
+    assert "msee" not in words
+
+
+def test_sheng_words_come_with_their_meaning():
+    assert [word for word, _ in explain("Niaje wasee, wasee wangu.")] == ["niaje", "wasee"]
+    assert explain("Mungu ni mwema") == []
+    listed = [word for meaning in meanings() for word in meaning.words]
+    assert len(listed) == len(set(listed))
+    assert all(word.isalpha() and word.islower() for word in listed)
+    assert all(meaning.sw and meaning.en for meaning in meanings())

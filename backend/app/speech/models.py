@@ -257,7 +257,7 @@ def main() -> int:
     engine = SpeechEngine(settings)
     english = ENGLISH_MODEL.folder(settings.models_dir)
     audio = read_wav(english / "test_wavs/0.wav")[:68_000]  # the first sentence is enough
-    names = {"en": "English", "sw": "Kiswahili", "auto": "Automatic"}
+    names = {"en": "English", "sw": "Kiswahili", "auto": "Automatic", "sheng": "Sheng (trial)"}
     for listen, name in names.items():
         try:
             engine.load(listen)

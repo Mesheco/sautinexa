@@ -100,6 +100,12 @@ export function TranscriptRow({ line, onDelete, onCorrect }: Props) {
             <p lang={line.language} className="text-base leading-relaxed wrap-anywhere">
               {line.text}
             </p>
+            {line.sheng.length > 0 && (
+              <p className="text-xs text-muted">
+                Sheng:{" "}
+                {line.sheng.map(({ word, sw, en }) => `${word} = ${sw} (${en})`).join("; ")}
+              </p>
+            )}
             {line.heard && (
               <span title={`SautiNexa heard: ${line.heard}`} className="text-xs text-muted">
                 Corrected

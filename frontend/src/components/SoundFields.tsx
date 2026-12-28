@@ -9,11 +9,12 @@ export const CHOICES: Record<Listen, string> = {
   auto: "Automatic",
   en: "English only",
   sw: "Kiswahili only",
+  sheng: "Automatic with Sheng (trial)",
 };
 
 function savedLanguage(): Listen {
   const saved = localStorage.getItem(SAVED_LANGUAGE);
-  return saved === "en" || saved === "sw" ? saved : "auto";
+  return saved && saved in CHOICES ? (saved as Listen) : "auto";
 }
 
 /** The microphone and language. The same choice is used for services and for reading aloud. */

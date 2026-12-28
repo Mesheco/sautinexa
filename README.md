@@ -14,11 +14,11 @@
 
 | | |
 | --- | --- |
-| **Version** | 0.17.0, December 2026 |
+| **Version** | 0.18.0, December 2026 |
 | **Status** | A working prototype. It has not been used in a real church service or class yet |
 | **Runs on** | 64-bit Windows 10 or 11, 8 GB of memory, no graphics card |
 | **Internet** | Needed once, for the first setup. After that, listening, presenting, records and lessons work offline |
-| **Languages** | English and Kiswahili |
+| **Languages** | English and Kiswahili. Sheng as a first trial |
 | **Made with** | Python, FastAPI, SQLite, React, TypeScript, and speech models that run on the laptop |
 
 **Our mission:** a church should not lose the knowledge, teaching and learning value of a sermon when the service ends.
@@ -70,19 +70,20 @@ No independent person has checked any feature yet.
 
 | Area | What it does | Status |
 | --- | --- | --- |
-| **1. Pastor's Desk** | Its own sign-in and a pastor's role. Sermon editor, Bibles side by side, private notes, Word file, and the chosen passages sent to the live service | 🔵 Built |
+| **1. Pastor's Desk** | Its own sign-in and a pastor's role. Sermon editor, Bibles side by side, private notes, Word file, and the chosen passages sent to the live service | 🟢 Tested, but no pastor has used it |
 | | Sharing, comments, series, calendar, older versions and cross-references | ⚪ Planned |
 | **2. Live service** | Writes the words, in English and Kiswahili, and marks the language of each line | 🟢 Tested |
+| | Sheng, the street language of Nairobi: keeps about 60 common words and shows their meaning | 🟡 First trial. Tested only with a computer voice |
 | **3. Scripture and presentation** | Finds references and quotations, offers other possible passages, and waits for approval | 🟢 Tested |
 | | Presents on the projector window, with the phone as a remote | 🟢 Tested, but not with a real projector |
 | | Kiswahili and English side by side, and a page for OBS | 🔵 Built |
 | | Ten stored Bibles, nine in English and one in Kiswahili. The church chooses one for each language, and searches it by reference or by word | 🔵 Built |
-| **4. Church knowledge** | Sermon record, topics, key points, Word and PDF files, search with times | 🔵 Built |
+| **4. Church knowledge** | Sermon record, topics, key points, Word and PDF files, search with times | 🟢 Tested |
 | | Ask SautiNexa, which answers from the church's own sermons | ⚪ Planned |
-| **5. Learning** | Lesson, teacher approval, bilingual quiz before and after, results | 🔵 Built |
+| **5. Learning** | Lesson, teacher approval, bilingual quiz before and after, results | 🟢 Tested, but no class has used it |
 | | Learners on their own phones, classes and groups | ⚪ Planned |
 | **For everything** | Accounts for owners, administrators and operators | 🟢 Tested |
-| | Accounts for pastors | 🔵 Built |
+| | Accounts for pastors | 🟢 Tested |
 | | Roles for researchers, teachers and learners, and single permissions | ⚪ Planned |
 | | Daily backups and optional cloud sync | 🟡 Partly built: backups are not encrypted, and sync was never tried with two real computers |
 
@@ -94,7 +95,7 @@ SautiNexa opens with a welcome screen. The working screens can be light, or dark
 
 ![Six steps: the preacher speaks, SautiNexa writes the words, finds and checks the verse, a person approves it, the church sees it, and SautiNexa keeps a record](docs/images/working-flow.png)
 
-This is a working program, not a design. All the screens below are real, from version 0.17.0. For the first ones, computer voices spoke a short sermon. With real speakers, Kiswahili still has more mistakes than English, as [What we measured](#what-we-measured) shows.
+This is a working program, not a design. All the screens below are real, from version 0.17.0, and 0.18.0 only adds the Sheng choice. For the first ones, computer voices spoke a short sermon. With real speakers, Kiswahili still has more mistakes than English, as [What we measured](#what-we-measured) shows.
 
 ### Before the service. The pastor prepares
 
@@ -111,6 +112,10 @@ Then they press **Send the passages**. Only the passages go to the operator, mar
 The volunteer chooses the microphone and presses **Start listening**. The preacher speaks as usual. Words appear after each pause, and each line is marked **EN** for English or **SW** for Kiswahili.
 
 <img src="docs/screenshots/03-live-transcription.png" width="420" alt="The live transcript, with lines marked EN and SW">
+
+**A first trial for Sheng.** Many young people in Nairobi speak Sheng, a mix of Kiswahili, English and other languages. With **Automatic with Sheng (trial)**, SautiNexa keeps 60 common Sheng words and shows what they mean. Here a computer voice is speaking. No real Sheng speaker has tested it yet.
+
+<img src="docs/screenshots/14-sheng-trial.png" width="420" alt="Three lines with Sheng words, and the meaning of each word below the line">
 
 ### Step 3. Find and check the verse
 
@@ -296,7 +301,8 @@ All of these are people or computer voices reading aloud, not preaching. **Sauti
 | Kiswahili, 102 recordings of other speakers | 0.13.0 | About 18 wrong words in 100. The same recordings gave about 28 before |
 | Bible passages in 58 Kiswahili sentences, computer voice | 0.13.0 | 38 found, 4 wrong suggestions |
 | Time until words appeared, English, the founder's laptop | 0.11.0 | About 5 seconds |
-| Automatic tests, on Linux | 0.17.0 | 571 backend and 71 dashboard tests passed. 2 were skipped |
+| Sheng, 20 sentences with 23 Sheng words, computer voice | 0.18.0 | 17 of the 23 words right with the Sheng choice, 5 without it |
+| Automatic tests, on Linux | 0.18.0 | 574 backend and 72 dashboard tests passed. 2 were skipped |
 
 The founder's earlier Kiswahili readings had 30 and 24 wrong words on 0.11.0, and 23 on 0.12.0. English is ahead, and Kiswahili is still improving. A church can repeat these tests with its own voices, on the **Check accuracy** page.
 
@@ -365,11 +371,11 @@ More help is in [docs/user-guide.md](docs/user-guide.md). A plan for showing Sau
 
 | When | What |
 | --- | --- |
-| **Current release, 0.17.0** | Pastor's Desk, live service, presentation, sermon record, lesson and quiz |
-| **Immediate priorities** | Confirm 0.17.0 on Windows. Try a real projector and OBS. Encrypt backups. Permissions for each role |
+| **Current release, 0.18.0** | First Sheng trial, Pastor's Desk, live service, presentation, sermon record, lesson and quiz |
+| **Immediate priorities** | Test Sheng with real speakers. Try a real projector and OBS. Encrypt backups. Permissions for each role |
 | **Next release** | Pastor's Desk, second part: sharing, comments, older versions, series and calendar |
 | **After that** | Kiswahili tests with more Kenyan voices. Cross-references. Ask SautiNexa. Fairer quizzes before and after |
-| **Later** | Congregation Connect, licence keys, M-Pesa, Sheng and other languages |
+| **Later** | Congregation Connect, licence keys, M-Pesa, and other languages |
 
 The reasons and sizes are in [docs/ROADMAP.md](docs/ROADMAP.md).
 

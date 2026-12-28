@@ -22,11 +22,12 @@ from app.models import (
 from app.routers.churches import CurrentService, DbSession
 from app.routers.live import follow
 from app.routers.scripture import last_place, save_found, to_read
-from app.schemas import LineChange, SpeechStatus, TranscriptLine
+from app.schemas import LineChange, ShengWord, SpeechStatus, TranscriptLine
 from app.scripture.finder import ScriptureFinder
 from app.speech.engine import Line, SpeechError, Utterance
 from app.speech.language import Listen
 from app.speech.listening import Measured
+from app.speech.sheng import explain
 
 router = APIRouter(prefix="/api", tags=["transcripts"])
 logger = logging.getLogger(__name__)
@@ -41,6 +42,12 @@ def to_line(segment: TranscriptSegment, audio: AudioSession) -> TranscriptLine:
         language_confidence=segment.language_confidence,
         text=segment.text,
         heard=segment.heard,
+        sheng=[
+            ShengWord(word=word, sw=meaning.sw, en=meaning.en)
+            for word, meaning in explain(segment.text)
+        ]
+        if audio.language == "sheng"
+        else [],
     )
 
 

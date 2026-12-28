@@ -8,13 +8,15 @@ changed from one to the other.
 import json
 import math
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from typing import Literal
 
 Language = Literal["en", "sw"]
-Listen = Literal["auto", "en", "sw"]  # what the operator can choose
+# What the operator can choose. "sheng" is like "auto", and also expects common Sheng words.
+Listen = Literal["auto", "en", "sw", "sheng"]
 
 # How strong the evidence must be before a change of language is believed. Names and borrowed
 # words, such as "sermon ya leo", should not break a sentence into pieces.
@@ -73,11 +75,16 @@ def confidence(total: float) -> float:
     return 1 / (1 + math.exp(-abs(total) / 2))
 
 
-def find_languages(words: list[Word], previous: Language | None = None) -> list[Span]:
-    """Splits the words where the language changes. Finds the best split overall (Viterbi)."""
+def find_languages(
+    words: list[Word], previous: Language | None = None, sheng: Collection[str] = ()
+) -> list[Span]:
+    """Splits the words where the language changes. Finds the best split overall (Viterbi).
+
+    Words in "sheng" count as Kiswahili, however they are spelled.
+    """
     if not words:
         return []
-    scores = [evidence(word.text) for word in words]
+    scores = [WORD_LIMIT if word.text in sheng else evidence(word.text) for word in words]
     context = {None: 0.0, "sw": CONTEXT, "en": -CONTEXT}[previous]
     best = {"en": -context / 2, "sw": context / 2}
     paths: dict[str, list[Language]] = {"en": [], "sw": []}

@@ -1,6 +1,6 @@
 # Security and privacy
 
-This describes version 0.17.0. No independent person has checked the security yet.
+This describes version 0.18.0. No independent person has checked the security yet.
 
 ## Where information is
 

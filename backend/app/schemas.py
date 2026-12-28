@@ -60,6 +60,12 @@ class ServiceRead(BaseModel):
     created_at: datetime
 
 
+class ShengWord(BaseModel):
+    word: str
+    sw: str
+    en: str
+
+
 class TranscriptLine(BaseModel):
     id: uuid.UUID
     spoken_at: datetime
@@ -67,6 +73,7 @@ class TranscriptLine(BaseModel):
     language_confidence: float | None
     text: str
     heard: str | None  # what SautiNexa first wrote, when a person corrected it
+    sheng: list[ShengWord] = []  # only when the operator chose to listen for Sheng
 
 
 class LineChange(BaseModel):
@@ -221,6 +228,7 @@ class SpeechStatus(BaseModel):
     auto: bool
     en: bool
     sw: bool
+    sheng: bool
 
 
 class BackupRead(BaseModel):
