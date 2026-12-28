@@ -88,7 +88,7 @@ SautiNexa opens with a welcome screen. The working screens can be light, or dark
 
 ![Six steps: the preacher speaks, SautiNexa writes the words, finds and checks the verse, a person approves it, the church sees it, and SautiNexa keeps a record](docs/images/working-flow.png)
 
-This is a working program, not a design. The pictures of steps 1 to 6 are real screens from version 0.14.0, and those of step 7 are from 0.15.0. For the first ones, computer voices spoke a short sermon. With real speakers, Kiswahili still has more mistakes than English, as [What we measured](#what-we-measured) shows.
+This is a working program, not a design. All the screens below are real, from version 0.16.0. For the first ones, computer voices spoke a short sermon. With real speakers, Kiswahili still has more mistakes than English, as [What we measured](#what-we-measured) shows.
 
 ### Steps 1 and 2. Speak and listen
 
