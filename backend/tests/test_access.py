@@ -1,6 +1,7 @@
 """Who gets in, and what each person may do. Most of these tests try something forbidden."""
 
 import json
+import os
 import re
 import sqlite3
 import ssl
@@ -497,7 +498,8 @@ def test_the_real_door_is_encrypted_and_closes(owner, browser, settings):
         with pytest.raises(urllib.error.HTTPError) as refused:
             get(f"{address}/api/churches", trust)
         assert refused.value.code == 401
-        assert file.stat().st_mode & 0o077 == 0
+        if os.name == "posix":  # Windows protects a file by its folder, not by these numbers
+            assert file.stat().st_mode & 0o077 == 0
         assert owner.put("/api/network", json={"on": False}).json()["on"] is False
         with pytest.raises(urllib.error.URLError):
             get(address, trust)

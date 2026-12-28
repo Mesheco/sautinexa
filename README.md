@@ -323,7 +323,7 @@ More help is in [docs/user-guide.md](docs/user-guide.md). A plan for showing Sau
 | **Immediate priorities** | Confirm 0.15.0 on Windows. Try a real projector and OBS. Encrypt backups. Permissions for each role |
 | **Next release** | Pastor's Desk: sermon editor, private notes, approval, planned verses in the live service |
 | **After that** | Kiswahili tests with more Kenyan voices. Cross-references. Ask SautiNexa. Fairer quizzes before and after |
-| **Later** | Congregation Connect, licence keys, M-Pesa, more languages |
+| **Later** | Congregation Connect, licence keys, M-Pesa, Sheng and other languages |
 
 The reasons and sizes are in [docs/ROADMAP.md](docs/ROADMAP.md).
 

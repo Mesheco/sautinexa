@@ -202,9 +202,10 @@ def install(
         time.sleep(3)
 
     with download.open("rb") as file:
-        if hashlib.file_digest(file, "sha256").hexdigest() != model.sha256:
-            download.unlink()
-            raise DownloadError("The downloaded file was damaged, so it was removed. Run again.")
+        whole = hashlib.file_digest(file, "sha256").hexdigest() == model.sha256
+    if not whole:  # Windows cannot remove a file that is still open
+        download.unlink()
+        raise DownloadError("The downloaded file was damaged, so it was removed. Run again.")
 
     # Unpack beside the final place and rename at the end, so a half-unpacked model is never used.
     unpacked = models_dir / f"{model.name}.new"

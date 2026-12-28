@@ -13,6 +13,10 @@ This is a proposal of 28 December 2026. Nothing below is built yet, and the orde
 | **7. Congregation Connect** | Phones join with a QR code and see approved content | Large | Phase 1 |
 | **8. Business** | Licence keys, M-Pesa, support | Large | A church that wants to pay |
 
+**Sheng (planned).** Sheng mixes Kiswahili, English and other languages, and young people use it. SautiNexa
+has not been tested with it. The first steps are a list of Sheng words that auto-correct must leave alone, and
+50 short recordings from people who agree. A speech model comes only after that test.
+
 **Why this order**
 
 - Encrypted backups come before private notes, because a backup would contain them.

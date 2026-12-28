@@ -204,9 +204,15 @@ def test_an_older_backup_is_updated(settings, tmp_path):
         )
 
 
-def test_a_damaged_data_file_is_set_aside(settings, client, service, tmp_path):
-    made = make(client)
-    client.close()
+def test_a_damaged_data_file_is_set_aside(settings, migrated_url, tmp_path):
+    # Without the running app, as in restore.ps1. Windows cannot move a file that is still open.
+    with closing(sqlite3.connect(tmp_path / "test.db")) as database:
+        database.execute(
+            "INSERT INTO churches (id, name, created_at) "
+            "VALUES ('0123456789abcdef0123456789abcdef', 'Neema Chapel', '2026-12-22 09:00:00')"
+        )
+        database.commit()
+    made = backup.make_backup(settings, "manual")
     live = tmp_path / "test.db"
     for ending in ("-wal", "-shm"):
         live.with_name(live.name + ending).unlink(missing_ok=True)
@@ -214,7 +220,7 @@ def test_a_damaged_data_file_is_set_aside(settings, client, service, tmp_path):
 
     with pytest.raises(DamagedDatabase, match="restore.ps1"):
         backup.backup_today(settings)
-    assert backup.restore(settings, made["name"]) is None
+    assert backup.restore(settings, made.name) is None
 
     with closing(sqlite3.connect(live)) as database:
         assert database.execute("SELECT name FROM churches").fetchone() == ("Neema Chapel",)
