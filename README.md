@@ -13,7 +13,7 @@ Today, when a preacher names a verse, a volunteer has to search for it by hand a
 | The problem in church | What SautiNexa does |
 | --- | --- |
 | **Too slow.** The preacher moves on while the volunteer is still typing | It listens and offers the verse, ready to approve |
-| **Two languages.** Preachers move between Kiswahili and English. We read the public pages of similar products and found none that says it understands spoken Kiswahili | It hears both languages, and can show the verse in Kiswahili, in English, or side by side |
+| **Two languages.** Preachers move between Kiswahili and English, often in the same sermon, and the volunteer has to follow both | It hears both languages, and can show the verse in Kiswahili, in English, or side by side |
 | **Unreliable internet.** Some of those products need a connection to listen | Listening, finding verses and projecting work offline on the laptop |
 | **Wrong verses.** A mistake on the screen is seen by the whole church | It offers only verses that exist, takes the words from a stored Bible, and waits for a person to approve |
 | **Nothing is kept.** After the service, there is often no written record | It keeps the verses, topics and key points, with search, and Word and PDF files |
