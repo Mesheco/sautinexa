@@ -154,6 +154,16 @@ The teacher then sees what changed, for each learner and each question. *The two
 
 You need no microphone and no projector. Start SautiNexa, type `Warumi 8:28` in the box under **Detected scripture**, then press **Add**, **Approve** and **Project**. The small picture in the **Projector** panel shows what the church would see.
 
+### For the judges
+
+A new installation needs no password. The live service, projector, sermon record, lesson and quiz open directly.
+
+Only the **Pastor's Desk** asks you to sign in, because it keeps private notes. To try it, with passwords that you choose:
+
+1. Open **Settings** and make the owner account.
+2. Under **People**, press **Add a person** and choose the role **Pastor**.
+3. Sign out, choose **Pastor's Desk** on the sign-in page, and sign in as the pastor.
+
 ### The whole path in eight words
 
 | Stage | What SautiNexa does | Works today? |
