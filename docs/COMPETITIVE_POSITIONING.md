@@ -12,7 +12,7 @@ In the pages we read, we did not find one product that joins all of these. That 
 
 | Product | Kind | Strongest points | Also in SautiNexa | Price shown | Not mentioned |
 | --- | --- | --- | --- | --- | --- |
-| [TajiCast](https://tajicast.com/) | Live service | Offline speech on Windows. [Kiswahili, also mixed with English](https://tajicast.com/guide). Archive, notes, phone remote. Says it is used in Kenya | Most live features | Free plan. The Pro price was not on the pages we read | Roles, lessons, quizzes, and how well Kiswahili works offline |
+| [TajiCast](https://tajicast.com/) | Live service | Offline speech on Windows. [Kiswahili, also mixed with English](https://tajicast.com/guide). Archive, notes, phone remote. Says it is used in Kenya | Most live features | [Free, then Pro at $5 and Premier at $12 a month](https://tajicast.com/pricing) | Roles, lessons, quizzes, and how well Kiswahili works offline |
 | [Pulpitry and Castavox](https://www.castavox.com/pulpitry) | Live service | Offline speech, also Yoruba and Hausa. Paraphrases. Swahili Bible. Searchable sessions | Live verses, archive, Word and PDF | Not on the page | Spoken Kiswahili, roles, lessons |
 | [Loghema](https://www.loghema.com/) | Live service | 150+ Bibles, live notes, operator approval | Live verses, approval, remote | Free, then ₦9,999 to ₦37,000 a month | Kiswahili, roles, lessons. On Windows it transcribes online |
 | [Kairos](https://www.kairospresentations.com/) | Live service | Says it works fully offline. Paraphrases, songs, saved transcripts | Live verses, transcripts | $500 once, then $50 a year | Kiswahili, roles, lessons |
@@ -26,7 +26,7 @@ In the pages we read, we did not find one product that joins all of these. That 
 | [Sermon Analyzer](https://sermonanalyzer.com/) | Learning | Reviews a sermon with evidence from its transcript | Transcript evidence | Not on the page | Quizzes, Kiswahili, offline |
 | [AskMyChurch](https://learnofchrist.com/resources/askmychurch) (a review) | Church knowledge | Answers from a church's own sermons, with links to the moment | Nothing yet | $99 to $299 a month | Offline, Kiswahili |
 
-**How sure we are:** high that the pages say this, low about quality. We could not open TajiCast's release notes, its price page, or [Angaza](https://angaza-app.com/), which calls itself presentation software for Africa.
+**How sure we are:** high that the pages say this, low about quality. We could not open TajiCast's release notes or [Angaza](https://angaza-app.com/), which calls itself presentation software for Africa.
 
 ## An honest comparison
 
@@ -52,6 +52,7 @@ In the pages we read, we did not find one product that joins all of these. That 
 
 - TajiCast has the same laptops, languages and country in view, and already has users.
 - Online products can add a language quickly.
+- Our proposed price of KES 1,500 a month is higher than TajiCast Pro. It has not been tested with a church.
 - Our Kiswahili mistakes are still too many to sell.
 
 ## Recommended position

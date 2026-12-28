@@ -260,7 +260,8 @@ The founder's earlier Kiswahili readings had 30 and 24 wrong words on 0.11.0, an
 - The tests were made between 23 and 27 December 2026. The reading tests ran on the founder's Windows laptop, and the others on a Linux computer.
 - The founder's readings are small demonstrations by one person, not an independent test.
 - We have no measurement yet of sermons that mix both languages, of Kenyan names in the Bible, or of church noise.
-- The 2 skipped tests need a PostgreSQL server.
+- The 2 skipped tests need a PostgreSQL server. On 28 December they also passed, with PostgreSQL 16 on our Linux computer.
+- On 28 December we ran all tests again, from a fresh copy of the code, with the setup, start and test scripts below. That was PowerShell on Linux, not Windows.
 
 The method and older results are in the [last phase report](docs/phase-9-report.md).
 
