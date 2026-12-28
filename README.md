@@ -1,31 +1,84 @@
 # SautiNexa
 
-**SautiNexa listens to a sermon in Kiswahili or English, finds the Bible verse that the preacher names, and shows it on the church screen after a person approves it.** It runs on an ordinary Windows laptop. After the first setup, listening and projecting need no internet.
+### The Intelligent Church Communication, Sermon Research and Learning Platform
 
-**After the service, the same sermon becomes a lesson.** A teacher approves it, and learners do a short quiz before and after, in Kiswahili or English, without internet.
+> **From sermon preparation to live ministry, from preserved knowledge to measurable learning.**
+
+**SautiNexa listens to a sermon in Kiswahili or English, finds the Bible verse that the preacher names, and presents it on the church screen after a person approves it.** After the service, the same sermon becomes a searchable record, and then a lesson with a quiz.
 
 *Example: the preacher says "Warumi nane, ishirini na nane". SautiNexa finds Romans 8:28 and offers it to the volunteer at the computer. The volunteer presses Approve, then Project, and the church reads the verse.*
 
+| | |
+| --- | --- |
+| **Version** | 0.15.0, December 2026 |
+| **Status** | A working prototype. It has not been used in a real church service or class yet |
+| **Runs on** | 64-bit Windows 10 or 11, 8 GB of memory, no graphics card |
+| **Internet** | Needed once, for the first setup. After that, listening, presenting, records and lessons work offline |
+| **Languages** | English and Kiswahili |
+| **Made with** | Python, FastAPI, SQLite, React, TypeScript, and speech models that run on the laptop |
+
+**Our mission:** a church should not lose the knowledge, teaching and learning value of a sermon when the service ends.
+
+**Contents:** [Problem and solution](#the-problem-and-the-solution) · [Five areas](#one-sermon-five-connected-areas) · [Step by step](#what-works-today-step-by-step) · [Why SautiNexa?](#why-sautinexa) · [What is planned](#what-is-planned) · [The parts](#how-the-parts-work-together) · [Architecture](#architecture) · [Measurements](#what-we-measured) · [Privacy](#safety-and-privacy) · [Install](#run-it) · [Roadmap](#roadmap-and-pilot) · [Licences](#credits-and-licences)
+
 ## The problem and the solution
 
-Today, when a preacher names a verse, a volunteer has to search for it by hand and project it before the moment passes.
+Today, when a preacher names a verse, a volunteer has to search for it by hand and project it before the moment passes. When the service ends, most of the teaching is lost.
 
-| The problem in church | What SautiNexa does |
+| The problem in church | What SautiNexa does today |
 | --- | --- |
-| **Too slow.** The preacher moves on while the volunteer is still typing | It listens and offers the verse, ready to approve |
-| **Two languages.** Preachers move between Kiswahili and English, often in the same sermon, and the volunteer has to follow both | It hears both languages, and can show the verse in Kiswahili, in English, or side by side |
-| **Unreliable internet.** Some of those products need a connection to listen | Listening, finding verses and projecting work offline on the laptop |
+| **Too slow.** The preacher moves on while the volunteer is still typing | It listens and offers the verse, ready to approve and present |
+| **Two languages.** Preachers move between Kiswahili and English, often in the same sermon | It hears both languages, and can present the verse in Kiswahili, in English, or side by side |
+| **Unreliable internet.** A lost connection should not stop a service | Listening, finding verses and presenting work offline on the laptop |
 | **Wrong verses.** A mistake on the screen is seen by the whole church | It offers only verses that exist, takes the words from a stored Bible, and waits for a person to approve |
-| **Nothing is kept.** After the service, there is often no written record | It keeps the verses, topics and key points, with search, and Word and PDF files |
+| **Nothing is kept.** After the service, there is often no written record | It keeps the transcript, verses, topics and key points, with search, and Word and PDF files |
 | **The teaching ends on Sunday.** Nobody knows what people remember | It turns the sermon into a lesson with a quiz, and compares the answers before and after |
 
 **Who it is for:** churches that preach in both languages, have a projector and a Windows laptop, and rely on volunteers.
 
-## The working flow
+## One sermon, five connected areas
+
+SautiNexa follows one sermon from preparation to learning. The live service, the record and the lesson work today. Preparation is planned.
+
+```mermaid
+flowchart LR
+    A["1. Prepare<br/>Pastor's Desk<br/>(planned)"] -.-> B["2. Listen<br/>Live service"]
+    B --> C["3. Verify and present<br/>A person approves,<br/>the church sees it"]
+    C --> D["4. Preserve<br/>Sermon record"]
+    D --> E["5. Teach<br/>Lesson and quiz"]
+    D -.-> F["Ask SautiNexa<br/>(planned)"]
+```
+
+We use four labels in this document, so that a plan never looks like a feature:
+
+| Label | Meaning |
+| --- | --- |
+| 🟢 **Tested** | Our automatic tests cover it, and the founder has used it on a Windows laptop |
+| 🔵 **Built** | It works in our own tests on Linux, but nobody has confirmed it in real use |
+| 🟡 **Partly built** | Some of it works, and the rest is missing |
+| ⚪ **Planned** | There is no code yet |
+
+No independent person has checked any feature yet.
+
+| Area | What it does | Status |
+| --- | --- | --- |
+| **1. Pastor's Desk** | Sermon preparation, research, private notes, approval by the pastor | ⚪ Planned |
+| **2. Live service** | Writes the words, in English and Kiswahili, and marks the language of each line | 🟢 Tested |
+| **3. Scripture and presentation** | Finds references and quotations, offers other possible passages, and waits for approval | 🟢 Tested |
+| | Presents on the projector window, with the phone as a remote | 🟢 Tested, but not with a real projector |
+| | Kiswahili and English side by side, and a page for OBS | 🔵 Built |
+| | Searches five stored Bibles by reference or by word | 🔵 Built |
+| **4. Church knowledge** | Sermon record, topics, key points, Word and PDF files, search with times | 🔵 Built |
+| | Ask SautiNexa, which answers from the church's own sermons | ⚪ Planned |
+| **5. Learning** | Lesson, teacher approval, bilingual quiz before and after, results | 🔵 Built |
+| | Learners on their own phones, classes and groups | ⚪ Planned |
+| **For everything** | Accounts for owners, administrators and operators | 🟢 Tested |
+| | Roles for pastors, researchers, media operators, teachers and learners | ⚪ Planned |
+| | Daily backups and optional cloud sync | 🟡 Partly built: backups are not encrypted, and sync was never tried with two real computers |
+
+## What works today, step by step
 
 ![Six steps: the preacher speaks, SautiNexa writes the words, finds and checks the verse, a person approves it, the church sees it, and SautiNexa keeps a record](docs/images/working-flow.png)
-
-## The prototype, step by step
 
 This is a working program, not a design. The pictures of steps 1 to 6 are real screens from version 0.14.0, and those of step 7 are from 0.15.0. For the first ones, computer voices spoke a short sermon. With real speakers, Kiswahili still has more mistakes than English, as [What we measured](#what-we-measured) shows.
 
@@ -77,24 +130,42 @@ The teacher then sees what changed, for each learner and each question. *The two
 
 You need no microphone and no projector. Start SautiNexa, type `Warumi 8:28` in the box under **Detected scripture**, then press **Add**, **Approve** and **Project**. The small picture in the **Projector** panel shows what the church would see.
 
-## More about the project
+## Why SautiNexa?
 
-| About | Details |
-| --- | --- |
-| Made by | [your name], in Kenya, for the VisionTech Hackathon, December 2026 |
-| Demo video | [link] |
-| Pitch deck | [link] |
-| Install and use it | [docs/user-guide.md](docs/user-guide.md) |
+Many good products do parts of this work. Some find verses offline, some help pastors to prepare, and some make lessons from sermons. **SautiNexa's idea is to join them into one path that works offline: live service, presentation, record and learning, and later preparation too.**
 
-- [How the parts work together](#how-the-parts-work-together)
-- [How the quiz is made](#how-the-quiz-is-made)
-- [Architecture](#architecture)
-- [What we measured](#what-we-measured)
-- [Safety and privacy](#safety-and-privacy)
-- [Run it](#run-it)
-- [How it was built with AI](#how-it-was-built-with-ai)
-- [Limits and next steps](#limits-and-next-steps)
-- [Credits and licences](#credits-and-licences)
+In the public pages that we read on 28 December 2026, we did not find one product that joins live verses, approval by a person, the church's own record, and a Kiswahili and English quiz before and after the lesson, all offline. We have not tested those products. [Read the full comparison](docs/COMPETITIVE_POSITIONING.md), which also says where we are behind.
+
+| Advantage | Status | What is true today |
+| --- | --- | --- |
+| **One connected workflow** | 🟡 Partly built | Live service to quiz works. Sermon preparation is missing |
+| **Kenyan English and Kiswahili** | 🟡 Partly built | It hears both. Kiswahili still has about 18 wrong words in 100. We have not compared it with other products |
+| **Offline first** | 🟢 Tested | No paid online service is needed |
+| **The church's own sermon knowledge** | 🟡 Partly built | Search with times works. Ask SautiNexa is planned |
+| **Bible research with sources** | 🟡 Partly built | Search shows the exact verse and Bible. Cross-references are planned |
+| **Team work with roles** | 🟡 Partly built | Three roles work. Pastor's roles and shared drafts are planned |
+| **A person controls every verse** | 🟢 Tested | Nothing is presented without approval, and an unclear verse is marked |
+| **Affordable for small churches** | 🟡 Partly built | It runs on an ordinary laptop. The prices are a proposal, not tested with a church |
+
+## What is planned
+
+**There is no code for this section yet.** The details and the order are in [docs/ROADMAP.md](docs/ROADMAP.md).
+
+### Pastor's Desk
+
+- **A sermon editor**, with title, passages, main points, application and prayer points. It saves by itself and keeps old versions.
+- **Bible research**, with Bibles side by side and cross-references. Every result shows its source.
+- **Private notes.** Only the pastor who wrote them can read them, unless they share them.
+- **Team work.** A researcher adds passages and comments, and the senior pastor approves.
+- **From desk to screen.** After approval, the planned verses wait in the live service, ready to present. They stay apart from the verses that SautiNexa hears.
+
+### Ask SautiNexa
+
+A question such as "What did we teach about forgiveness?" would show the matching sermon lines, with date and time. If the archive has no answer, it would say so.
+
+### Congregation Connect
+
+People would scan a QR code and see approved verses, the outline and the quiz on their phones, over the church Wi-Fi, without internet.
 
 ## How the parts work together
 
@@ -141,21 +212,21 @@ Learning is not in the picture. It starts after the service, from the sermon rec
 
 ## Architecture
 
-```text
-   Microphone or mixer
-          |
-          v
-   +-------------------+   live connection   +---------------------+      +----------------+
-   |  Dashboard        | <-----------------> |  Backend            | <--> |  SQLite file   |
-   |  React            |                     |  Python, FastAPI    |      |  on the laptop |
-   +-------------------+                     +---------------------+      +----------------+
-                                               |        |        |
-                                               v        v        v
-                                           Projector   OBS    Phone, encrypted,
-                                            window            on the same Wi-Fi
-
-   Optional: cloud sync between the church's own computers (Neon PostgreSQL). Off by default.
+```mermaid
+flowchart TB
+    subgraph laptop["The church laptop, works offline"]
+        MIC["Microphone or mixer"] --> UI["Dashboard<br/>React and TypeScript"]
+        UI <-->|"live connection"| API["Backend<br/>Python and FastAPI<br/>checks who may do what"]
+        API --> SPEECH["Speech models<br/>English and Kiswahili"]
+        API --> BIBLE["Five stored Bibles"]
+        API <--> DB[("SQLite<br/>church records")]
+        API --> SCREEN["Projector window and OBS"]
+    end
+    PHONE["Phone remote<br/>same Wi-Fi, encrypted"] <--> API
+    API <-. "optional, off by default" .-> CLOUD[("Online copy<br/>Neon PostgreSQL")]
 ```
+
+**How data moves:** sound goes from the microphone to the speech models on the same laptop, and is then forgotten. Only words are saved. They leave the church's own network only if the owner connects cloud sync.
 
 | Part | Technology |
 | --- | --- |
@@ -184,15 +255,27 @@ All of these are people or computer voices reading aloud, not preaching. **Sauti
 
 The founder's earlier Kiswahili readings had 30 and 24 wrong words on 0.11.0, and 23 on 0.12.0. English is ahead, and Kiswahili is still improving. A church can repeat these tests with its own voices, on the **Check accuracy** page.
 
+**What these numbers cannot say**
+
+- The tests were made between 23 and 27 December 2026. The reading tests ran on the founder's Windows laptop, and the others on a Linux computer.
+- The founder's readings are small demonstrations by one person, not an independent test.
+- We have no measurement yet of sermons that mix both languages, of Kenyan names in the Bible, or of church noise.
+- The 2 skipped tests need a PostgreSQL server.
+
+The method and older results are in the [last phase report](docs/phase-9-report.md).
+
 ## Safety and privacy
 
-- **Nothing reaches the screen without a person.** This is a safety feature that some other products also have.
+- **Nothing reaches the screen without a person.**
 - **Bible text is never generated.** It comes only from the stored Bibles.
 - **Key points are copied, not written.** They are sentences from the transcript, so they never say what the preacher didn't say.
 - **Sound is never saved.** Only the words are kept, on the church's own computer.
-- **Learners are known by nicknames only.** Their results stay on the laptop and in its backups, are never synced, and can be deleted. Before children use it, ask a parent or guardian.
-- **Accounts and roles** for owners, administrators and operators. The phone connection is encrypted.
-- **Backups are made every day**, but they are not encrypted, so keep the files safe.
+- **Accounts and roles** for owners, administrators and operators. Passwords are stored only in a scrambled form (scrypt). The backend checks every address, and refuses one that has no rule.
+- **One church cannot open another church's records.** Automatic tests check this.
+- **Learners are known by nicknames only.** Their results are never synced, and can be deleted. Before children use it, ask a parent or guardian.
+- **Cloud sync is off** until the owner connects it. It then sends the church's records, with their transcripts, to an online database that the church chooses.
+
+**Know these limits:** records and backups are not encrypted, so protect the laptop and the backup files. Sign-in starts only after the owner makes an account. Everything is explained in [docs/SECURITY_AND_PRIVACY.md](docs/SECURITY_AND_PRIVACY.md), and the roles in [docs/USER_ROLES_AND_PERMISSIONS.md](docs/USER_ROLES_AND_PERMISSIONS.md).
 
 ## Run it
 
@@ -216,6 +299,43 @@ Set-ExecutionPolicy -Scope Process Bypass
 | `installer/` | Makes the Windows installer |
 | `docs/` | User guide, architecture, Bible licences, and a report for each phase |
 
+**Settings:** SautiNexa runs without any. `backend/.env.example` shows two that you can change: where the records are, and where backups go. The database is created and updated by itself.
+
+**To make the installer** on Linux, with Python 3.13, Node.js and NSIS: `python3 installer/build.py`.
+
+**If something goes wrong**
+
+| What you see | What to do |
+| --- | --- |
+| Windows warns about the installer | Choose **More info**, then **Run anyway**. The installer is not signed yet |
+| "Another SautiNexa is running" | Close the other one, or restart the computer |
+| No words appear | Choose the right microphone, and wait for **Listening** before speaking |
+| The dashboard says that it is behind | Close other programs, or choose one language in place of Automatic |
+
+More help is in [docs/user-guide.md](docs/user-guide.md). A plan for showing SautiNexa in three minutes is in [docs/DEMO_PLAN.md](docs/DEMO_PLAN.md).
+
+## Roadmap and pilot
+
+| When | What |
+| --- | --- |
+| **Current release, 0.15.0** | Live service, presentation, sermon record, lesson and quiz |
+| **Immediate priorities** | Confirm 0.15.0 on Windows. Try a real projector and OBS. Encrypt backups. Permissions for each role |
+| **Next release** | Pastor's Desk: sermon editor, private notes, approval, planned verses in the live service |
+| **After that** | Kiswahili tests with more Kenyan voices. Cross-references. Ask SautiNexa. Fairer quizzes before and after |
+| **Later** | Congregation Connect, licence keys, M-Pesa, more languages |
+
+The reasons and sizes are in [docs/ROADMAP.md](docs/ROADMAP.md).
+
+**We need a pilot.** No church or class has used SautiNexa yet. We are looking for one church and one class first, then five churches. We want to learn from pastors, media volunteers and teachers, count the wrong words and wrong verses, and see what learners remember.
+
+**Today's limits**
+
+- Kiswahili still has too many mistakes to sell the product.
+- It has not been tried in a real service, with a church mixer, or with a real projector.
+- Learners take turns on one laptop, and both quizzes use the same questions.
+- Version 0.15.0 has passed its automatic tests on Linux. [Remove this line when it works on your laptop.]
+- The menus are in English. Only the quiz is in both languages.
+
 ## How it was built with AI
 
 SautiNexa was built with Claude, an AI assistant by Anthropic, which wrote most of the code. The founder set the goals and rules, made the product decisions, and tested it on their own laptop. The first code was saved on 22 December 2026.
@@ -229,23 +349,15 @@ The building itself was done by a team of AI agents:
 
 Claude helped to build SautiNexa. It is not inside it, and SautiNexa does not use it while running.
 
-## Limits and next steps
+## About, help and contact
 
-**Today's limits**
-
-- Kiswahili still has too many mistakes to sell the product.
-- It has not been tried in a real service, with a church mixer, or with a real projector.
-- No class has used the lessons and quiz. Learners take turns on one laptop, and each service has one lesson.
-- Version 0.15.0 has passed its automatic tests on Linux. [Remove this line when it works on your laptop.]
-- The installer is not signed, so Windows shows a warning.
-- The licence keys and M-Pesa payment for paid plans are not built yet.
-
-**Next steps**
-
-1. Make Kiswahili more accurate, and measure it with more Kenyan voices.
-2. Use it in one church and one class, then in five pilot churches.
-3. Let learners answer on their own phones, over the same Wi-Fi.
-4. Add licence keys and M-Pesa, and start at a proposed KES 1,500 a month.
+| About | Details |
+| --- | --- |
+| Made by | [your name], in Kenya, for the VisionTech Hackathon, December 2026 |
+| Demo video | [link] |
+| Pitch deck | [link] |
+| Install and use it | [docs/user-guide.md](docs/user-guide.md) |
+| Report a problem | Open an issue in this repository, with the version number and a screenshot. Leave out private church records |
 
 ## Credits and licences
 

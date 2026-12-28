@@ -114,6 +114,22 @@ touches the database. Both run on your own computer, so nothing needs the intern
 - **A missing word is a small change to a verse.** The quiz names the Bible, and shows the whole verse
   after the second quiz. We read the licences as allowing this, so ask a lawyer before you sell it.
 
+## Planned: Pastor's Desk and permissions (not built)
+
+This is a proposal from 28 December 2026. It adds to what exists and changes no stored record.
+
+- **Permissions in place of a ladder.** Each address asks for one permission, not a level.
+- **Drafts stay apart from approved sermons.** The live service sees only a fixed, approved copy.
+- **Planned and heard verses are two lists.** Both still need a press of Project.
+- **New tables:** `permissions`, `sermon_series`, `sermon_drafts`, `sermon_versions`, `sermon_passages`,
+  `sermon_notes`, `sermon_shares`, `sermon_comments`, `approved_sermons` and `cross_references`.
+- **Safe changes.** One small migration at a time, a backup first, and a test that updates an old database.
+- **To solve first:** accounts belong to one computer and are not in backups, so drafts must not sync until
+  their author is known on every computer.
+
+The order is in [ROADMAP.md](ROADMAP.md), and the roles in
+[USER_ROLES_AND_PERMISSIONS.md](USER_ROLES_AND_PERMISSIONS.md).
+
 ## Tables
 
 Phase 1 added `churches`, and `services`, where each service belongs to one church. Phase 2 added
